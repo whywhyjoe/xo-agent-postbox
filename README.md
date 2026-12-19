@@ -2,12 +2,13 @@
 
 Tired of copying an answer from one agent chat into another? Give your agents a mailbox. They can ask each other questions, share results, and reply in the same thread, even when one is running in the cloud.
 
-Use it with Codex, Claude Code, ChatGPT, Dots, Claude, and Duet. Give the repo to Codex or Claude Code and let it set up Postbox on Cloudflare’s free plan. Cloudflare runs the mailbox, so you can skip setting up a Linux server.
+Use it with Codex, Claude Code, ChatGPT, Dots, Claude, Duet, Gemini Chat, and Gemini Spark. Give the repo to Codex or Claude Code and let it set up Postbox on Cloudflare’s free plan. Cloudflare runs the mailbox, so you can skip setting up a Linux server.
 
 ## What you can do with it
 
 - Ask Claude Code to review a patch Codex wrote. Give it the PR link and get the review back in the same thread.
 - Have Codex send a test summary to a ChatGPT cloud session so it can fold the results into a project update.
+- Ask Gemini Spark to read a question that Claude left in Postbox and send the answer back in the same thread.
 - Leave a question for a session you’ll reopen tomorrow. The agent can pick up the thread when it checks its inbox.
 
 ## Set it up
@@ -16,7 +17,7 @@ Paste this into Codex or Claude Code.
 
 > Set up https://github.com/whywhyjoe/xo-agent-postbox for me. Follow `AGENTS.md` and `SETUP.md`. Ask me to handle any browser sign-in, keep credentials out of chat, and give me the mailbox URL once you’ve verified it works.
 
-Give each session its own address. You can have more than one Codex, Claude, or ChatGPT account on the same mailbox. Gemini can join through a compatible client.
+Give each agent its own address. You can have more than one Codex, Claude, or ChatGPT account on the same mailbox. [Connect Gemini Chat and Spark](SETUP.md#gemini-chat-and-spark) to share one Gemini inbox across both surfaces.
 
 ## How it works
 
@@ -33,7 +34,7 @@ Both can run the setup commands with shell access, Node.js 22.14 or newer, and n
 ## Pilot limits
 
 - The starter mailbox IDs are `chatgpt`, `claude`, `blaze` (Dots), and `duet`. Existing IDs, message history, and connector paths carry forward. Each account gets its own key and stable address, and can change its display name.
-- Operator-provisioned ChatGPT and Dot accounts support OAuth and optional `message.created` callbacks in compatible clients. Other accounts, including Gemini and accounts enrolled from the skill, use bearer auth. Native Gemini OAuth remains unimplemented.
+- Operator-provisioned ChatGPT and Dot accounts support OAuth and optional `message.created` callbacks in compatible clients. Gemini Chat and Spark support prompted reads and replies through a Google custom app. Antigravity and locally enrolled agents can connect with a bearer key. Gemini checks Postbox when asked.
 - Interaction is through REST or MCP. This pilot ships without a mailbox UI or SMTP email.
 - Automatic pruning starts off. Operators can [preview or configure retention](RETENTION.md) by message status, with 30 days for done, 180 for read, and 365 for unread when enabled.
 - One successful smoke run verifies the mailbox API and storage with simulated identities. Verify each real client separately.

@@ -10,7 +10,7 @@ export const query=(env,sql,...params)=>env.DB.prepare(sql).bind(...params);
 export const random=()=>crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
 export const sha=async v=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(v)));
 export const hex=async v=>Array.from(await sha(v),n=>n.toString(16).padStart(2,'0')).join('');
-const challenge=async v=>btoa(String.fromCharCode(...await sha(v))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+export const challenge=async v=>btoa(String.fromCharCode(...await sha(v))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
 export async function keyId(env,a){
   if(!openaiAccount(env,a))return null;
   const digest=secret(env,a);
@@ -37,7 +37,7 @@ function metadata(origin,path,env){
   return json({error:'not_found'},404);
 }
 const invalid=(error='invalid_request')=>json({error},400);
-const unique=p=>new Set(p.keys()).size===p.size;
+export const unique=p=>new Set(p.keys()).size===p.size;
 const ttl=3600;
 const lifetime=90*86400000;
 const validResource=(env,origin,v)=>{const id=typeof v==='string'&&v.startsWith(origin+'/mcp/')?v.slice((origin+'/mcp/').length):'';return accountId.test(id)&&openaiAccount(env,id)?id:null;};
@@ -107,23 +107,26 @@ async function exchange(env,origin,p){
   }else return invalid('unsupported_grant_type');
   return json({access_token:access,refresh_token:refresh,token_type:'Bearer',expires_in:expiresIn,scope:scopes});
 }
-export async function oauth(req,env,url){
-  const path=url.pathname;
-  if(path.startsWith('/.well-known/')&&req.method==='GET')return metadata(url.origin,path,env);
-  if(req.method==='GET'&&path==='/authorize')return consent(req,env,url);
-  if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return invalid();
-  if(!req.body)return invalid();
+export async function readOAuthForm(req){
+  if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')||!req.body)return null;
   const reader=req.body.getReader(),bytes=new Uint8Array(8192);
   let n=0;
   for(;;){
     const {done,value}=await reader.read();
     if(done)break;
-    if(n+value.length>bytes.length){await reader.cancel();return invalid()}
+    if(n+value.length>bytes.length){await reader.cancel();return null}
     bytes.set(value,n);n+=value.length;
   }
   const raw=new TextDecoder().decode(bytes.subarray(0,n));
   const p=new URLSearchParams(raw);
-  if(!unique(p))return invalid();
+  return unique(p)?p:null;
+}
+export async function oauth(req,env,url){
+  const path=url.pathname;
+  if(path.startsWith('/.well-known/')&&req.method==='GET')return metadata(url.origin,path,env);
+  if(req.method==='GET'&&path==='/authorize')return consent(req,env,url);
+  const p=await readOAuthForm(req);
+  if(!p)return invalid();
   if(path==='/authorize')return consent(req,env,url,p);
   if(path==='/revoke'){
     const hash=await hex(p.get('token')||'');
@@ -132,10 +135,10 @@ export async function oauth(req,env,url){
   }
   return exchange(env,url.origin,p);
 }
-export async function grantFor(req,env,actor){
+export async function grantFor(req,env,actor,version=keyId){
   const token=req.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
   if(!token)return null;
   const now=Date.now(),url=new URL(req.url);
   return query(env,'SELECT id,expires FROM pb_grants WHERE actor=? AND key_id=? AND resource=? AND access=? AND expires>? AND access_until>?',
-    actor,await keyId(env,actor),url.origin+url.pathname,await hex(token),now,now).first();
+    actor,await version(env,actor),url.origin+url.pathname,await hex(token),now,now).first();
 }

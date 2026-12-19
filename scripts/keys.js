@@ -50,6 +50,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
       save(workerFile,{POSTBOX_ENROLLMENT_DIGEST:digest(key)});
     });
     console.log('Wrote a private enrollment key and its separate Worker digest file.');
+  }else if(command==='google-oauth'){
+    if(!id||args.length)throw Error('Use google-oauth <new-private-secret-json>.');
+    const file=resolve(id);
+    await withProfileLock(file,()=>save(file,{POSTBOX_GOOGLE_CLIENT_SECRET:randomBytes(32).toString('hex')}));
+    console.log('Wrote a private Google OAuth client secret file.');
   }else if(!command){
     mkdirSync('.local',{recursive:true,mode:0o700});
     if(['.local/clients.json','.local/worker-secrets.json'].some(existsSync))throw Error('Existing files detected. Refusing to rotate or overwrite keys.');

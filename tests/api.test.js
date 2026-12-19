@@ -6,6 +6,7 @@ import {verify} from './contract.js';
 import {runRetention} from '../src/retention.js';
 import {verifyRetention} from './retention.js';
 import {verifyManagedAccounts} from './managed-accounts.js';
+import {verifyGoogleOAuth} from './google-oauth.js';
 
 function fixture(){
   const sql=new DatabaseSync(':memory:');
@@ -35,6 +36,15 @@ test('Postbox HTTP contract, retention and managed accounts on SQLite',async()=>
     await verifyRetention(DB);
     await verifyManagedAccounts(DB);
   }finally{sql.close()}
+});
+
+test('Gemini OAuth consent, MCP read and reply, renewal and disconnect on SQLite', async () => {
+  const {sql, DB} = fixture();
+  try {
+    sql.exec(readFileSync('migrations/0003_retention.sql', 'utf8'));
+    sql.exec(readFileSync('migrations/0004_managed_accounts.sql', 'utf8'));
+    await verifyGoogleOAuth(DB);
+  } finally { sql.close(); }
 });
 
 test('Retention migration gives legacy done deliveries a full window',async()=>{

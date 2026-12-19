@@ -1,4 +1,5 @@
 import {oauth} from './auth.js';
+import {googleGrant, googleMcpPath, googleOAuth, googleOAuthPath, googleUnauthorized} from './google-oauth.js';
 import {registry,publicAccount,managedAccount,keyPattern,resolveAccount,accountId} from './accounts.js';
 import {mcp} from './mcp.js';
 import {drain} from './events.js';
@@ -306,11 +307,13 @@ export default {
   async fetch(req,env,ctx){
     try{
       const url=new URL(req.url);
+      if(googleOAuthPath(url.pathname))return await googleOAuth(req,env,url);
       if(url.pathname.startsWith('/.well-known/')||['/authorize','/token','/revoke'].includes(url.pathname))
         return await oauth(req,env,url);
       if(url.pathname==='/health'&&req.method==='GET')return respond({ok:true});
       const configured=accounts(env);
-      const who=url.pathname.match(/^\/mcp\/([a-z][a-z0-9-]{0,63})$/)?.[1];
+      const google=url.pathname===googleMcpPath;
+      const who=google?'gemini':url.pathname.match(/^\/mcp\/([a-z][a-z0-9-]{0,63})$/)?.[1];
       async function route(request,actor){
         const res=await handle(request,env,configured,actor);
         if(res.status===201&&new URL(request.url).pathname==='/messages'&&ctx?.waitUntil)ctx.waitUntil(drain(env));
@@ -319,7 +322,7 @@ export default {
       if(!who)return await route(req);
       let actor=configured.get(who);
       // MCP authenticates the scoped URL before it calls any mailbox tool.
-      return await mcp(req,env,who,{async identify(request){
+      return await mcp(req,env,who,{google:google?{grant:googleGrant,unauthorized:googleUnauthorized}:null,async identify(request){
         const identity=await identify(request,env.DB,configured);
         if(identity.id===who)actor=identity;
         return identity.id;

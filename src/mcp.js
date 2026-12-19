@@ -73,13 +73,15 @@ async function invoke(name,args,call){
   }
   return {content:[{type:'text',text:JSON.stringify(data)}],isError:!r.ok};
 }
-export async function mcp(req,env,who,{identify,read,call}){
-  const {origin}=new URL(req.url),openai=openaiAccount(env,who);
+export async function mcp(req,env,who,{google,identify,read,call}){
+  const {origin}=new URL(req.url),openai=!google&&openaiAccount(env,who);
   const source=req.headers.get('Origin');
-  if(source&&![origin,'https://chatgpt.com','https://claude.ai'].includes(source))return json({error:'Origin denied'},403);
+  const origins=google?[origin,'https://gemini.google.com']:[origin,'https://chatgpt.com','https://claude.ai'];
+  if(source&&!origins.includes(source))return json({error:'Origin denied'},403);
+  if(google&&!await google.grant(req,env))return google.unauthorized(origin);
   if(req.method!=='POST')return json({error:'POST required'},405,{Allow:'POST'});
   const grant=openai?await grantFor(req,env,who):null;
-  if(openai?!grant:await identify(req,env)!==who)return unauthorized(origin,who,env);
+  if(!google&&(openai?!grant:await identify(req,env)!==who))return unauthorized(origin,who,env);
   const {method,id,jsonrpc,params:p={}}=await read(req);
 
   const fail=(code,message)=>json({jsonrpc:'2.0',id:id??null,error:{code,message}});

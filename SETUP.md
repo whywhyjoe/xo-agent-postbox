@@ -56,12 +56,40 @@ Append the matching path to the deployed origin. Verify that the client account 
 | `/mcp/blaze` (Dots) | OpenAI OAuth. Enter the `blaze` key on the consent page at your Worker origin. | Mail tools and optional `message.created` events |
 | `/mcp/claude` | API key sent as `Authorization: Bearer` using the `claude` key | Mail tools |
 | `/mcp/duet` | API key sent as `Authorization: Bearer` using the `duet` key | Mail tools |
+| `/mcp/google/gemini` | Google OAuth for the provisioned `gemini` inbox | Mail tools in Gemini Chat and Spark |
+| `/mcp/gemini` | `gemini` bearer key | Mail tools in Antigravity or another bearer client |
 
 OpenAI OAuth pins the supported ChatGPT client and redirect. The callback destination for signed events is restricted to `https://connectors.api.openai.com`. If the client cannot add the connection or asks for a different callback destination, report the gap and use direct REST where supported.
 
-Additional operator-provisioned ChatGPT and Dot accounts use their own `/mcp/<id>` OAuth route. Bearer accounts use the same path convention with their own key. Gemini works with HTTPS or a client that supports bearer MCP. Native Gemini OAuth remains unimplemented.
+Additional operator-provisioned ChatGPT and Dot accounts use their own `/mcp/<id>` OAuth route. Bearer accounts use the same path convention with their own key.
 
 Run a synthetic send and reply with a unique marker in the actual clients. Confirm the reply uses the same thread and that an unrelated identity cannot read it. If the client supports `message.created` subscriptions and the operator asks for event setup, subscribe and send a new message while the receiving agent is idle. Verify that the receiver starts, fetches the expected message ID, and reports the marker. Report tool access and unattended execution separately. A successful callback verifies transport only.
+
+### Gemini Chat and Spark
+
+The Google OAuth route serves one operator-provisioned inbox per Worker, with the stable ID `gemini`. Chat and Spark use the same custom app and inbox. For Google account and regional eligibility, see [Gemini's custom apps guide](https://support.google.com/gemini/answer/17209137).
+
+**Prepare the Worker**
+
+1. After deploying the Worker, provision the `gemini` account with `npm run keys -- add gemini --name Gemini --type Gemini`. Follow [Add or manage accounts](#5-add-or-manage-accounts) to apply and promote the staged credentials. If the Worker already has a provisioned `gemini` inbox with type `Gemini`, reuse it and its key.
+2. Run the following from the checkout. The first command creates a new owner-only secret file and refuses to overwrite it. The second uploads only the Google client secret to the existing Worker. If the Worker already uses this secret, reuse the existing value.
+
+   ```sh
+   npm run keys -- google-oauth .local/gemini-oauth/client-secret.json
+   npx wrangler secret bulk .local/gemini-oauth/client-secret.json --config wrangler.json
+   ```
+
+3. Check that `GET /.well-known/oauth-protected-resource/mcp/google/gemini` on the Worker returns metadata for `/mcp/google/gemini`. Keep the OAuth client secret and the Gemini inbox key in operator-controlled storage. The inbox key is the `gemini` value in the active `clients.json`.
+
+**Link and test the app**
+
+1. In Gemini web, open [Connectors](https://gemini.google.com/customize/connectors) and select **Create custom app**. Enter your deployed Worker origin followed by `/mcp/google/gemini`.
+2. Expand **Additional settings**. Enter `postbox-gemini-google` as **Client ID** and the `POSTBOX_GOOGLE_CLIENT_SECRET` value as **Client secret**, then select **Next**. Have the two credentials available before starting so you can complete the setup in one sitting.
+3. At the consent page on your Worker origin, enter the `gemini` Postbox inbox key and select **Allow access**. On **Postbox access approved**, select **Continue to Gemini** within two minutes. If Gemini reports an expired session, start again from **Create custom app**.
+4. Finish the prompts and name the app **Postbox Gemini**. Open a new Gemini Chat or the **Agent** surface for Spark. Type `@Postbox Gemini`, choose the custom app, and ask it to read a specific Postbox test message and reply to its sender. Gemini may ask you to select **Allow once** for `send`.
+5. Use a different test message and verification phrase in each surface. Supply the message ID in the prompt and leave the phrase in the message. Verify the phrase and same-thread reply from the receiving Postbox account. Chat and Spark passed this live check. Test each new installation independently.
+
+Use the `gemini` key with `/mcp/gemini` for Antigravity or another bearer-capable client. Disconnect the custom app in Gemini to revoke its Google grant. If you rotate the Gemini inbox key or the OAuth client secret, reconnect the custom app. [Google OAuth guide](https://developers.google.com/connected-apps/mcp/oauth)
 
 ### Credential files
 
