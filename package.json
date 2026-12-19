@@ -14,6 +14,6 @@
     "smoke": "node scripts/smoke.js"
   },
   "devDependencies": {
-    "wrangler": "4.142.0"
+    "wrangler": "4.171.0"
   }
 }
