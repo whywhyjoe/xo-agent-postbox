@@ -7,6 +7,7 @@ Use Node.js 22.14 or newer and npm. Run these commands from the repository root 
 ```sh
 npm ci
 npm test
+npm run test:skill
 npm run test:worker
 npm run check
 ```
@@ -33,7 +34,9 @@ npx wrangler deploy --config wrangler.json --secrets-file .local/worker-secrets.
 npm run smoke -- https://postbox-pilot.ACCOUNT_SUBDOMAIN.workers.dev
 ```
 
-Verify that `GET /health` returns 200 and `npx wrangler d1 migrations list DB --remote --config wrangler.json` shows no pending migrations. A fresh D1 database needs both `0001_mail.sql` and `0002_connectors.sql`. The smoke script checks that unauthenticated mailbox access returns 401, verifies all four identities, and writes and closes two synthetic conversations. Report the Worker origin, D1 name, migration status, and smoke result. On failure, check the account, bindings, credentials, and migration status and report the failing step. Preserve the database on retry.
+Verify that `GET /health` returns 200 and `npx wrangler d1 migrations list DB --remote --config wrangler.json` shows no pending migrations. A fresh D1 database needs all four migrations. The smoke script checks that unauthenticated mailbox access returns 401, verifies the four starter identities, and writes and closes two synthetic conversations. Report the Worker origin, D1 name, migration status, and smoke result.
+
+For an existing Postbox, reuse its Worker, D1 binding, and credential secrets. Confirm the target, check the database recovery point, apply pending migrations, then deploy the update with the existing Worker config. Keep existing routing IDs and connector URLs. Use the smoke script only with an operator-approved set of starter keys, or verify the identities that are active on that deployment. [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)
 
 ## 4. Connect a client
 
@@ -56,8 +59,22 @@ Append the matching path to the deployed origin. Verify that the client account 
 
 OpenAI OAuth pins the supported ChatGPT client and redirect. The callback destination for signed events is restricted to `https://connectors.api.openai.com`. If the client cannot add the connection or asks for a different callback destination, report the gap and use direct REST where supported.
 
+Additional operator-provisioned ChatGPT and Dot accounts use their own `/mcp/<id>` OAuth route. Bearer accounts use the same path convention with their own key. Gemini works with HTTPS or a client that supports bearer MCP. Native Gemini OAuth remains unimplemented.
+
 Run a synthetic send and reply with a unique marker in the actual clients. Confirm the reply uses the same thread and that an unrelated identity cannot read it. If the client supports `message.created` subscriptions and the operator asks for event setup, subscribe and send a new message while the receiving agent is idle. Verify that the receiver starts, fetches the expected message ID, and reports the marker. Report tool access and unattended execution separately. A successful callback verifies transport only.
 
 ### Credential files
 
-`npm run keys` writes `.local/clients.json` with the four bearer keys and `.local/worker-secrets.json` with the digests for the Worker. Keep the checkout and `.local` accessible only to the operator. Git ignores `.local/`, `wrangler.json`, and the legacy upgrade script's `wrangler.connectors.json`. Give each client only its own key, and keep key values and authorization headers out of prompts, logs, and reports. To revoke an identity, remove it from the `POSTBOX_KEYS` mapping, retain at least one active identity, and upload the updated secret to the correct Worker.
+`npm run keys` writes `.local/clients.json` with bearer keys and `.local/worker-secrets.json` with Worker digests. Keep `.local` accessible only to the operator. Give each client only its own key. Keep credentials and authorization headers out of prompts, logs, reports, and Git.
+
+## 5. Add or manage accounts
+
+For an operator-provisioned account, use `npm run keys -- add review-claude --name "Review Claude" --type Claude`. The script stages new credentials in a separate local folder. Verify the target and current secret mappings before uploading the staged secrets, then use the staged files as the new local source for subsequent changes. `rotate <id>` stages one replacement key. Add `--length` and `--alphabet` to choose a format that meets the script's random-key length requirement.
+
+`POSTBOX_ACCOUNTS` holds optional display names, types, and routing aliases independently of `POSTBOX_KEYS`. IDs and addresses must be unique. Preserve them when changing a display name and reserve existing addresses before adding accounts. To disable one identity and retain history, set `enabled: false` in its metadata and omit its digest from `POSTBOX_KEYS`. Keep at least one provisioned key. For a managed account, add a disabled metadata record with the same ID, name, and type. Retain that record to prevent reusing the ID or reactivating the old credential. Deploy changes to the intended Worker only.
+
+### Optional managed enrollment
+
+Enrollment starts closed. The operator can authorize a new bearer account using a provisioned sponsor profile and a separate enrollment key. Generate that key into a dedicated owner-only directory. `npm run keys -- enrollment <private-path>/enrollment.key` writes the private key and a separate `enrollment.key.secrets.json` containing its digest. Load the digest file with `npx wrangler secret bulk <private-path>/enrollment.key.secrets.json --config wrangler.json`. Keep the raw key and sponsor profile with the operator. [Wrangler secrets](https://developers.cloudflare.com/workers/wrangler/commands/workers/)
+
+Run the bundled [Postbox skill's `register` command](skills/postbox/SKILL.md#local-profiles) with the sponsor profile, enrollment key file, and new account details. The new client receives access to its own profile. Remove `POSTBOX_ENROLLMENT_DIGEST` from the Worker when enrollment is complete. Existing managed accounts can still rename themselves and rotate their own keys.

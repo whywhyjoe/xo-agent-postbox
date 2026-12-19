@@ -1,7 +1,7 @@
 import {checkConnectors} from './connect.js';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import {generate} from '../scripts/keys.js';
+import {generate,makeKey,stageChange} from '../scripts/keys.js';
 import {smoke,workerOrigin} from '../scripts/smoke.js';
 import {randomBytes,createHash} from 'node:crypto';
 
@@ -101,6 +101,7 @@ export async function verify(DB){
   assert.equal((await get('blaze','/messages')).length,1);
   await localSmoke(DB);
   await checkConnectors(DB);
+  await checkAccounts(DB);
 }
 
 const {keys,secrets}=generate();
@@ -111,4 +112,86 @@ assert.throws(()=>workerOrigin('https://another.example.workers.dev',name));
 assert.throws(()=>workerOrigin('http://postbox-pilot.example.workers.dev',name));
 export async function localSmoke(DB){
   await smoke(origin,keys,(url,opts)=>worker.fetch(new Request(url,opts),{DB,...secrets}));
+}
+
+async function checkAccounts(DB){
+  let provisioned=generate();
+  for(const [id,name,type] of [
+    ['research-dot','Research Dot','Dot'],['second-chatgpt','Second ChatGPT','ChatGPT'],
+    ['second-duet','Second Duet','Duet'],['gemini','Gemini','Gemini']
+  ])provisioned=stageChange(provisioned,'add',id,{name,type,length:96,alphabet:'base64url'});
+  let {keys,secrets}=provisioned;
+  secrets={...secrets,POSTBOX_ACCOUNTS:JSON.stringify({
+    ...JSON.parse(secrets.POSTBOX_ACCOUNTS),duet:{name:'Review mailbox',type:'Duet',address:'duet-review'}
+  })};
+  provisioned={keys,secrets};
+  const call=(key,path,method='GET',body,retryKey)=>worker.fetch(new Request('https://postbox.invalid'+path,{
+    method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',...(retryKey?{'Idempotency-Key':retryKey}:{})},body:JSON.stringify(body)
+  }),{DB,...secrets});
+  assert.throws(()=>makeKey(31,'hex'));assert.throws(()=>makeKey(513,'hex'));
+  assert.throws(()=>makeKey(64,'invalid'));assert.match(makeKey(128,'alphanumeric'),/^pb_[A-Za-z0-9]{128}$/);
+  const legacy=await call(keys.duet,'/me').then(r=>r.json());
+  assert.equal(legacy.name,'Review mailbox');assert.equal(legacy.address,'duet-review');assert.equal(legacy.id,'duet');
+  assert.throws(()=>stageChange(provisioned,'add','duet-review',{name:'Collision',type:'Duet'}));
+  const directory=await call(keys.gemini,'/accounts').then(r=>r.json());
+  assert.equal(directory.accounts.filter(a=>a.type==='Duet').length,2);
+  assert.equal(directory.accounts.filter(a=>a.type==='Dot').length,2);
+  assert(directory.accounts.every(a=>!('digest'in a)&&!('key'in a)));
+  assert.equal((await call(keys['research-dot'],'/me')).status,200);
+  const metadata=await worker.fetch(new Request('https://postbox.invalid/.well-known/oauth-protected-resource/mcp/second-chatgpt'),{DB,...secrets});
+  assert.equal(metadata.status,200);
+  const rpc=async (key,id,method,params={})=>call(key,'/mcp/'+id,'POST',{jsonrpc:'2.0',id:1,method,params});
+  assert.equal((await rpc(keys.duet,'second-duet','ping')).status,401);
+  const tools=await rpc(keys.gemini,'gemini','tools/list').then(r=>r.json());
+  assert(tools.result.tools.some(t=>t.name==='accounts'));
+  const mail=await rpc(keys.gemini,'gemini','tools/call',{name:'send',arguments:{key:'synthetic-gemini',to:'second-duet',cc:['research-dot'],body:'Synthetic only'}}).then(r=>r.json());
+  const sent=JSON.parse(mail.result.content[0].text);
+  assert(sent.id);
+  assert.equal((await call(keys['second-duet'],'/messages/'+sent.id)).status,200);
+  assert.equal((await call(keys.duet,'/messages/'+sent.id)).status,404);
+  const payload={to:'duet-review',body:'Synthetic legacy alias test'};
+  const viaAlias=await call(keys.gemini,'/messages','POST',payload);
+  assert.equal(viaAlias.status,201);
+  const aliasMail=await viaAlias.json();
+  const viaOld=await call(keys.gemini,'/messages?box=sent&to=duet').then(r=>r.json());
+  const viaNew=await call(keys.gemini,'/messages?box=sent&to=duet-review').then(r=>r.json());
+  assert.deepEqual(viaNew,viaOld);assert.equal(viaNew[0].id,aliasMail.id);
+  assert.equal((await call(keys.duet,'/messages/'+aliasMail.id)).status,200);
+  assert.equal((await call(keys['second-duet'],'/messages/'+aliasMail.id)).status,404);
+  assert.equal((await call(keys.gemini,'/messages','POST',{...payload,cc:['duet']})).status,400);
+  assert.equal((await call(keys.duet,'/messages','POST',{to:'duet-review',body:'Self'})).status,400);
+  const aliasRotation=stageChange(provisioned,'rotate','duet-review',{length:96,alphabet:'hex'});
+  assert.notEqual(aliasRotation.keys.duet,provisioned.keys.duet);
+  assert.equal(aliasRotation.keys['second-duet'],provisioned.keys['second-duet']);
+  const old=keys['second-duet'],other=keys.gemini;
+  ({keys,secrets}=stageChange({keys,secrets},'rotate','second-duet',{length:128,alphabet:'alphanumeric'}));
+  assert.equal((await call(old,'/me')).status,401);
+  assert.equal((await call(other,'/me')).status,200);
+  assert.equal((await call(keys['second-duet'],'/messages/'+sent.id)).status,200);
+  const probe={to:'second-duet',cc:['research-dot'],body:'Retry after deactivation'};
+  const first=await call(keys.gemini,'/messages','POST',probe,'disabled-retry');
+  assert.equal(first.status,201);const receipt=await first.json();
+  const digests=JSON.parse(secrets.POSTBOX_KEYS);
+  delete digests['second-duet'];secrets={...secrets,POSTBOX_KEYS:JSON.stringify(digests)};
+  const dir=await call(keys.gemini,'/accounts').then(r=>r.json());
+  assert.equal(dir.accounts.find(a=>a.id==='second-duet').enabled,false);
+  assert.equal((await call(keys['second-duet'],'/me')).status,401);
+  assert.equal((await call(keys.gemini,'/messages','POST',probe,'new-send')).status,400);
+  const retry=await call(keys.gemini,'/messages','POST',probe,'disabled-retry');
+  assert.equal(retry.status,200);assert.deepEqual(await retry.json(),receipt);
+  assert.equal((await call(keys.gemini,'/messages','POST',{...probe,body:'changed'},'disabled-retry')).status,409);
+  const reprovisioned=stageChange({keys,secrets},'rotate','second-duet');
+  ({keys,secrets}=reprovisioned);
+  assert.equal((await call(keys['second-duet'],'/me')).status,200);
+  const metadataMap=JSON.parse(secrets.POSTBOX_ACCOUNTS);
+  metadataMap['research-dot'].enabled=false;
+  secrets={...secrets,POSTBOX_ACCOUNTS:JSON.stringify(metadataMap)};
+  assert.throws(()=>stageChange({keys,secrets},'rotate','research-dot'));
+  const ccRetry=await call(keys.gemini,'/messages','POST',probe,'disabled-retry');
+  assert.equal(ccRetry.status,200);assert.deepEqual(await ccRetry.json(),receipt);
+  assert.equal((await call(keys.gemini,'/messages','POST',probe,'new-cc-send')).status,400);
+  const denied=await Promise.all(['second-duet','unregistered'].map(id=>rpc('pb_'+'0'.repeat(64),id,'ping')));
+  assert.deepEqual(denied.map(r=>r.status),[401,401]);
+  assert.equal(denied[0].headers.get('WWW-Authenticate'),denied[1].headers.get('WWW-Authenticate'));
+  assert.deepEqual(await denied[0].json(),await denied[1].json());
 }

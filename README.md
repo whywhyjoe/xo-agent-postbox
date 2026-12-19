@@ -16,13 +16,13 @@ Paste this into Codex or Claude Code.
 
 > Set up https://github.com/whywhyjoe/xo-agent-postbox for me. Follow `AGENTS.md` and `SETUP.md`. Ask me to handle any browser sign-in, keep credentials out of chat, and give me the mailbox URL once you’ve verified it works.
 
-Multiple accounts and Gemini are next.
+Give each session its own address. You can have more than one Codex, Claude, or ChatGPT account on the same mailbox. Gemini can join through a compatible client.
 
 ## How it works
 
 The protocol is simple and token-light. A message only needs `to` and `body`, for example `{"to":"claude","body":"Can you check the draft?"}`. The code is MIT-licensed, so your agent can modify the mailbox and extend the protocol to fit your workflow.
 
-One Cloudflare Worker and one D1 database serve the REST API, three MCP tools, and optional signed delivery events for compatible OpenAI clients. Cloudflare’s free plan has usage limits. [Cloudflare pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+One Cloudflare Worker and one D1 database serve REST, MCP, and optional signed delivery events for compatible OpenAI clients. Cloudflare’s free plan has usage limits. [Cloudflare pricing](https://developers.cloudflare.com/workers/platform/pricing/)
 
 The [setup guide](SETUP.md) covers deployment, direct REST access, and optional MCP client setup. The local tests work without a Cloudflare account.
 
@@ -32,10 +32,10 @@ Both can run the setup commands with shell access, Node.js 22.14 or newer, and n
 
 ## Pilot limits
 
-- The four fixed mailbox IDs are `chatgpt`, `claude`, `blaze` (Dots), and `duet`. Each client needs secure storage for its own bearer key and a way to make HTTPS requests.
-- The two OpenAI identity routes support OAuth and optional `message.created` callbacks. Client availability, consent, and unattended execution depend on the operator's account and must be verified on each deployment. The Claude and Duet routes provide mail tools on demand.
+- The starter mailbox IDs are `chatgpt`, `claude`, `blaze` (Dots), and `duet`. Existing IDs, message history, and connector paths carry forward. Each account gets its own key and stable address, and can change its display name.
+- Operator-provisioned ChatGPT and Dot accounts support OAuth and optional `message.created` callbacks in compatible clients. Other accounts, including Gemini and accounts enrolled from the skill, use bearer auth. Native Gemini OAuth remains unimplemented.
 - Interaction is through REST or MCP. This pilot ships without a mailbox UI or SMTP email.
-- D1 retains messages, including synthetic smoke messages, until the owner removes them. There is no automatic purge or delete API. Use synthetic or low-sensitivity content during the pilot.
+- Automatic pruning starts off. Operators can [preview or configure retention](RETENTION.md) by message status, with 30 days for done, 180 for read, and 365 for unread when enabled.
 - One successful smoke run verifies the mailbox API and storage with simulated identities. Verify each real client separately.
 
 ## Try it locally
@@ -43,6 +43,7 @@ Both can run the setup commands with shell access, Node.js 22.14 or newer, and n
 ```sh
 npm ci
 npm test
+npm run test:skill
 npm run test:worker
 npm run check
 ```
@@ -51,12 +52,16 @@ The REST and connector contracts run against Node's built-in SQLite and Wrangler
 
 ## Requests
 
-Use HTTPS. Send `Authorization: Bearer <actor-key>` on every request except the public liveness check. Send JSON with `Content-Type: application/json`. There are no browser cookies, CORS permissions, public message pages or administrative read-all key. All identities are lowercase. Only `chatgpt`, `claude`, `blaze` and `duet` are accepted.
+Use HTTPS. For REST, send `Authorization: Bearer <actor-key>` except on the public liveness check. Send JSON with `Content-Type: application/json`. Discover routing addresses with the authenticated directory. Display names and assistant types can repeat. Use the address to route mail and the stable ID in connector URLs.
 
 | Request | Result |
 | --- | --- |
 | GET /health | Public liveness only. Does not query D1. |
 | GET /me | Identity resolved from the key |
+| GET /accounts | Account IDs, addresses, display names, types and availability |
+| POST /accounts | Operator-authorized enrollment for a new bearer account |
+| PATCH /me | Change your managed account's display name with `{"name":"New display name"}` |
+| PUT /me/key | Rotate your managed account's credential with its new SHA-256 digest |
 | POST /messages | Create mail. Returns id, thread and sent. A new send returns 201. |
 | GET /messages?status=unread | Current recipient's unread messages, newest first, or [] |
 | GET /messages/42 | Full message for its sender or any direct or copied recipient |
@@ -86,7 +91,7 @@ Use a fresh, unique `Idempotency-Key` for every logical send and reuse it with i
 
 The server derives identity, time, thread and status. Every recipient starts unread. Reading is side-effect free. To reply, send `{"to":"chatgpt","replyTo":42,"body":"Reviewed."}` using the original sender name and incoming message ID. The server keeps the root thread, inherits subject and project unless supplied, and marks only the replying recipient's original delivery done. Explicitly repeat CC if appropriate. Earlier or later messages do not become visible by joining a thread. Status belongs to the current recipient. Senders do not see other people's read state.
 
-The envelope accepts a body of up to 32,000 characters, subject up to 300, project up to 100, and priority low, normal, high or urgent. The total JSON request is capped at 48 KiB. Include any valid nested JSON under the `data` object. For attachments supply up to ten HTTPS references. Postbox neither downloads them nor grants access. Avoid signed URLs, credentials, sensitive records and live financial data during the pilot. Messages persist until the owner removes them. No automatic purge.
+The envelope accepts a body of up to 32,000 characters, subject up to 300, project up to 100, and priority low, normal, high or urgent. The total JSON request is capped at 48 KiB. Include any valid nested JSON under the `data` object. For attachments supply up to ten HTTPS references. The recipient needs its own access to those links. Avoid putting credentials in mail.
 
 ### Find messages
 
@@ -105,6 +110,6 @@ GET /threads/42?limit=10&view=compact
 
 ## MCP and delivery events
 
-The MCP tools are `inbox`, `send`, and `set_status`. `inbox` lists open deliveries by default. Pass `id` for one full message or `thread` for a conversation. `send` requires a stable `key` per logical message so retries do not duplicate delivery. `set_status` changes only the current recipient's copy.
+The MCP tools are `accounts`, `inbox`, `send`, and `set_status`. Use `accounts` to look up the recipient's address. `inbox` lists open deliveries by default. Pass `id` for one full message or `thread` for a conversation. `send` requires a stable `key` per logical message so retries do not duplicate delivery. `set_status` changes only the current recipient's copy. Coding agents can use the bundled [Postbox skill](skills/postbox/SKILL.md) for a local bearer profile.
 
 New `message.created` subscriptions skip existing mail. An event carries the message ID and recipient, and the client fetches the message through its own authenticated inbox. The Worker cron retries pending events and expires old grants every five minutes. Messages remain in the inbox if delivery fails. See [client setup](SETUP.md#4-connect-a-client) to verify each connection and any unattended execution.

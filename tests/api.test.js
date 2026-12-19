@@ -1,9 +1,13 @@
 import test from 'node:test';
+import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {verify} from './contract.js';
+import {runRetention} from '../src/retention.js';
+import {verifyRetention} from './retention.js';
+import {verifyManagedAccounts} from './managed-accounts.js';
 
-test('Postbox HTTP contract on SQLite',async()=>{
+function fixture(){
   const sql=new DatabaseSync(':memory:');
   sql.exec(readFileSync('migrations/0001_mail.sql','utf8'));
   sql.exec(readFileSync('migrations/0002_connectors.sql','utf8'));
@@ -19,5 +23,37 @@ test('Postbox HTTP contract on SQLite',async()=>{
       catch(e){sql.exec('ROLLBACK');throw e}
     }
   };
-  try {await verify(DB)}finally{sql.close()}
+  return {sql,DB};
+}
+
+test('Postbox HTTP contract, retention and managed accounts on SQLite',async()=>{
+  const {sql,DB}=fixture();
+  try{
+    sql.exec(readFileSync('migrations/0003_retention.sql','utf8'));
+    sql.exec(readFileSync('migrations/0004_managed_accounts.sql','utf8'));
+    await verify(DB);
+    await verifyRetention(DB);
+    await verifyManagedAccounts(DB);
+  }finally{sql.close()}
+});
+
+test('Retention migration gives legacy done deliveries a full window',async()=>{
+  const {sql,DB}=fixture();
+  try{
+    sql.exec(`
+      INSERT INTO messages(sender,recipient,cc,priority,body,data,attachments,sent,attempt,retry_key)
+        VALUES('chatgpt','claude','[]','normal','legacy','{}','[]','2020-01-01T00:00:00.000Z','one','one');
+      INSERT INTO deliveries(message_id,recipient,status) VALUES(1,'claude','done'),(1,'duet','read');
+    `);
+    const dbClock=sql.prepare("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now') AS now");
+    const before=dbClock.get().now;
+    sql.exec(readFileSync('migrations/0003_retention.sql','utf8'));
+    const [done,read]=sql.prepare('SELECT status,done_at FROM deliveries ORDER BY seq').all();
+    assert.equal(done.status,'done');
+    assert(done.done_at>=before && done.done_at<=dbClock.get().now,'Legacy done timestamp starts at migration time');
+    assert.equal(read.status,'read');
+    assert.equal(read.done_at,null);
+    await runRetention({DB,POSTBOX_RETENTION_MODE:'purge',POSTBOX_RETENTION_DONE_DAYS:'1'});
+    assert.equal(sql.prepare('SELECT count(*) AS count FROM messages').get().count,1);
+  }finally{sql.close()}
 });

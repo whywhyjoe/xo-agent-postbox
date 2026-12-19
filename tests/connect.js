@@ -96,7 +96,7 @@ export async function checkConnectors(DB){
     assert.equal(modern.resultType,'complete');
     assert.equal((await open('tools/list')).resultType,undefined);
     assert.equal((await open('tools/call',{...meta,name:'inbox',arguments:{limit:1}})).resultType,'complete');
-    assert.equal((await open('tools/list')).tools.length,3);
+    assert.equal((await open('tools/list')).tools.length,4);
     assert.equal((await open('events/list')).events[0].name,sub.name);
     const bad=async p=>(await (await rpc('chatgpt',chat.access_token,'events/subscribe',p)).json()).error.code;
     assert.equal(await bad({...sub,delivery:{...sub.delivery,url:'https://localhost/test'}}),-32602);
@@ -188,10 +188,10 @@ export async function checkConnectors(DB){
     const changed=await inspect();
     assert.notEqual(changed.grant_id,clean.grant_id);
     assert.equal(changed.lease,null);
-    const stage=async n=>{
+    const stage=async (n,expected=201)=>{
       const res=await worker.fetch(new Request(origin+'/messages',{method:'POST',headers:{
         Authorization:'Bearer '+keys.claude,'Content-Type':'application/json'},body:JSON.stringify({to:'chatgpt',body:'burst '+n})}),env);
-      assert.equal(res.status,201);
+      assert.equal(res.status,expected);
     };
     // Expire a leased subscription during verification. No replay, stale lease
     // or previous signing key may carry over into the replacement.
@@ -316,14 +316,35 @@ export async function checkConnectors(DB){
       assert.equal(expired.status,400);
       assert.equal((await expired.json()).error,'invalid_grant');
     }finally{Date.now=clock;env.DB=DB}
+    await stage(6); // Queue before revoking; the queued notification must not escape.
     delete conf.chatgpt;
     env.POSTBOX_KEYS=JSON.stringify(conf);
     assert.equal((await rpc('chatgpt',chat.access_token,'ping')).status,401);
     assert.equal((await (await refreshAgain()).json()).error,'invalid_grant');
-    await stage(6);
+    await stage(7,400);
     await worker.scheduled({},env);
     assert.equal(await inspect(),null);
     assert.equal(received.length-count,7);
+
+    // Custom OpenAI accounts stop callbacks when changed to bearer-only.
+    const custom='custom-dot';
+    keys[custom]='pb_'+randomBytes(32).toString('hex');
+    conf[custom]=createHash('sha256').update(keys[custom]).digest('hex');
+    env.POSTBOX_KEYS=JSON.stringify(conf);
+    env.POSTBOX_ACCOUNTS=JSON.stringify({[custom]:{name:'Custom',type:' Dot '}});
+    const customGrant=await login(custom);
+    await result(custom,customGrant.access_token,'events/subscribe',sub);
+    const queued=await worker.fetch(new Request(origin+'/messages',{method:'POST',headers:{
+      Authorization:'Bearer '+keys.claude,'Content-Type':'application/json'},
+      body:JSON.stringify({to:custom,body:'Pending before type change'})}),env);
+    assert.equal(queued.status,201);
+    const priorCount=received.length;
+    env.POSTBOX_ACCOUNTS=JSON.stringify({[custom]:{name:'Custom',type:'Gemini'}});
+    assert.equal((await rpc(custom,customGrant.access_token,'ping')).status,401);
+    assert.equal((await result(custom,keys[custom],'initialize')).capabilities.events,undefined);
+    await worker.scheduled({},env);
+    assert.equal(received.length,priorCount);
+    assert.equal(await DB.prepare('SELECT id FROM pb_subscriptions WHERE actor=?').bind(custom).first(),null);
     console.log('PASS: expiry during refresh and verification, mid-burst signing rotation, aggregate errors, discovery compatibility');
     console.log('PASS: sibling failure isolation, disabled and rotated keys, active/expired leases, short grants, burst delivery, MCP result fields');
     console.log('PASS: connector isolation, OAuth, message tools, signed events, retry, rotation, unsubscribe and revocation');

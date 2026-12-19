@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --experimental-sqlite --test tests/api.test.js",
+    "test:skill": "node --test tests/profile.test.js",
     "test:worker": "node tests/worker.js",
     "check": "wrangler deploy --dry-run --config wrangler.example.json",
     "keys": "node scripts/keys.js",

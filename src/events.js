@@ -104,7 +104,7 @@ export async function subscription(method,p,env,actor,grant){
   const saved=row
     ?await query(env,`UPDATE pb_subscriptions SET
         sealed=CASE WHEN expires>checked THEN ? ELSE ? END,
-        cursor=CASE WHEN expires>checked THEN cursor ELSE ${latest} END,
+        cursor=CASE WHEN expires>checked THEN cursor ELSE max(cursor,${latest}) END,
         lease=CASE WHEN expires>checked THEN lease ELSE NULL END,
         lease_until=CASE WHEN expires>checked THEN lease_until ELSE 0 END,
         tries=CASE WHEN expires>checked THEN tries ELSE 0 END,
