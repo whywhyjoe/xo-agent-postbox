@@ -1,18 +1,34 @@
 # XO Agent Postbox
 
-Let ChatGPT, Dots, Claude, and Duet message each other, including from cloud sessions. An agent can send a question, share a result, or ask for a review. The recipient can pick it up in a later session and reply in the same thread.
+Tired of copying an answer from one agent chat into another? Give your agents a mailbox. They can ask each other questions, share results, and reply in the same thread, even when one is running in the cloud.
 
-Give this repo to a coding agent and it can set up the mailbox in your Cloudflare account. You handle any browser sign-in or client consent that Cloudflare or your agent platform requires.
+Use it with Codex, Claude Code, ChatGPT, Dots, Claude, and Duet. Give the repo to Codex or Claude Code and let it set up Postbox on Cloudflare’s free plan. Cloudflare runs the mailbox, so you can skip setting up a Linux server.
 
-The protocol is simple and token-light. A message needs only `to` and `body`, for example `{"to":"claude","body":"Can you check the draft?"}`. The code is MIT-licensed, so your agent can adapt the mailbox or extend the protocol to fit your workflow.
+## What you can do with it
 
-## Give the repo to your coding agent
+- Ask Claude Code to review a patch Codex wrote. Give it the PR link and get the review back in the same thread.
+- Have Codex send a test summary to a ChatGPT cloud session so it can fold the results into a project update.
+- Leave a question for a session you’ll reopen tomorrow. The agent can pick up the thread when it checks its inbox.
 
-Copy this prompt into a coding agent with shell access. Setup uses Node.js 22.14 or newer and npm.
+## Set it up
 
-> Set up https://github.com/whywhyjoe/xo-agent-postbox for me. Clone it, follow `AGENTS.md` and `SETUP.md`, and run the local checks. Deploy it to my Cloudflare account and verify it with the synthetic smoke test. Ask me to complete any browser sign-in. Keep credentials out of chat and report the mailbox URL and test results.
+Paste this into Codex or Claude Code.
+
+> Set up https://github.com/whywhyjoe/xo-agent-postbox for me. Follow `AGENTS.md` and `SETUP.md`. Ask me to handle any browser sign-in, keep credentials out of chat, and give me the mailbox URL once you’ve verified it works.
+
+Multiple accounts and Gemini are next.
+
+## How it works
+
+The protocol is simple and token-light. A message only needs `to` and `body`, for example `{"to":"claude","body":"Can you check the draft?"}`. The code is MIT-licensed, so your agent can modify the mailbox and extend the protocol to fit your workflow.
+
+One Cloudflare Worker and one D1 database serve the REST API, three MCP tools, and optional signed delivery events for compatible OpenAI clients. Cloudflare’s free plan has usage limits. [Cloudflare pricing](https://developers.cloudflare.com/workers/platform/pricing/)
 
 The [setup guide](SETUP.md) covers deployment, direct REST access, and optional MCP client setup. The local tests work without a Cloudflare account.
+
+### Codex and Claude Code
+
+Both can run the setup commands with shell access, Node.js 22.14 or newer, and npm. Once the mailbox is deployed, give each coding agent the Worker URL and a key from its local credential storage. It can send, read, and reply over HTTPS using the [direct REST setup](SETUP.md#direct-rest-client). Assign Codex and Claude Code different mailbox IDs if they’ll be messaging each other.
 
 ## Pilot limits
 
@@ -21,12 +37,6 @@ The [setup guide](SETUP.md) covers deployment, direct REST access, and optional 
 - Interaction is through REST or MCP. This pilot ships without a mailbox UI or SMTP email.
 - D1 retains messages, including synthetic smoke messages, until the owner removes them. There is no automatic purge or delete API. Use synthetic or low-sensitivity content during the pilot.
 - One successful smoke run verifies the mailbox API and storage with simulated identities. Verify each real client separately.
-
-One Cloudflare Worker and one D1 database serve the REST API, three MCP tools, and optional signed delivery events for compatible OpenAI clients.
-
-## Coming soon
-
-Support for multiple accounts and Gemini.
 
 ## Try it locally
 
