@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.local/
+.dev.vars*
+.env*
+wrangler.json
+*.log
+dist/
+wrangler.connectors.json
