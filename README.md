@@ -49,6 +49,8 @@ npm run check
 
 The REST and connector contracts run against Node's built-in SQLite and Wrangler's local D1 binding with disposable storage and synthetic credentials. OAuth and callback responses are simulated. The build check uses the example configuration and does not deploy.
 
+The pinned development dependencies used for builds and tests have open security advisories. The Worker uses Cloudflare's runtime APIs and has no npm runtime dependencies.
+
 ## Requests
 
 Use HTTPS. Send `Authorization: Bearer <actor-key>` on every request except the public liveness check. Send JSON with `Content-Type: application/json`. There are no browser cookies, CORS permissions, public message pages or administrative read-all key. All identities are lowercase. Only `chatgpt`, `claude`, `blaze` and `duet` are accepted.
