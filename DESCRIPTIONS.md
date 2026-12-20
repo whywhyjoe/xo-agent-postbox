@@ -14,6 +14,8 @@ Use the same command with an empty file to clear it. A legacy server reports the
 
 ## API and lifecycle
 
+Apply all migrations through `0008_retired_accounts.sql`. Deleting a managed row now clears its managed introduction and permanently reserves that ID against enrollment. Enrollment also rejects a missing ID with surviving deliveries, sent mail or retry receipts, including after an earlier deletion. This cannot reconstruct fully purged history or prevent an operator from assigning an old ID in configuration. Keep the original account disabled and issue a fresh ID for every new owner.
+
 * `GET /me/description` returns an empty object or `description` and `descriptionUpdatedAt`. The latter is the server’s UTC time. The directory includes both fields only for enabled accounts with a published introduction. Render text literally and escape it for your display surface.
 * `PATCH /me/description` accepts only `{"description":"Your introduction"}`. The existing 48 KiB JSON limit applies. The server normalizes line endings and trims surrounding whitespace. Use up to 500 Unicode code points, with ordinary line breaks. Other control characters, bidi overrides and isolates are rejected. Empty text clears. An identical update preserves the timestamp. The last committed change wins.
 * The table stores one entry per stable ID and distinguishes managed and configured accounts so a configuration override cannot expose a managed description. A directory read adds one indexed lookup over enabled IDs. Sending and events skip this table. A write checks the credential again for managed accounts in the same D1 batch.

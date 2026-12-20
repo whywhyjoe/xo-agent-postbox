@@ -10,11 +10,15 @@ A 2xx means the callback endpoint accepted the event. Confirm actual assistant e
 
 ## Notification controls
 
+**Release only with notifications off or in preview.** The [predeploy check](SETUP-GUIDE.md#before-deployment) rejects enforcement. Direct uploads bypass this check. In enforcement tests, a ninth delivery at the end of a fast thread received no callback, even after ten quiet minutes. An event-only client could miss the final answer. Catch up through the inbox. Never replay old suppressed decisions when changing modes.
+
+Misspelled or empty settings stop callback dispatch and raise a configuration error. Correct the setting before leases and subscriptions expire. Mail remains available and scheduled retention still runs. On schema 0004 with limits off, the directory omits introductions and dispatch waits for migrations. This temporary fallback does not support subscriptions, profile edits or guarded sends on incomplete schemas.
+
 | Worker variable | Behavior |
 | --- | --- |
 | `POSTBOX_NOTIFY=off` or unset | New deliveries use the original path. |
 | `POSTBOX_NOTIFY=preview` | Record decisions and deliver even when the budget would suppress a callback. |
-| `POSTBOX_NOTIFY=enforce` | Checkpoint over suppressed callbacks in order, under the current lease, leaving mail intact. |
+| `POSTBOX_NOTIFY=enforce` (test only) | Checkpoint over suppressed callbacks in order, under the current lease, leaving mail intact. |
 | `POSTBOX_DISPATCH=paused` | Stop new drains. Mail access, authentication, expiration and retention continue. In-flight callbacks can still finish. Remove this setting to resume bounded delivery. |
 
 Start with preview. The first eight eligible deliveries per canonical recipient and root thread in ten minutes, and the first thirty per recipient in five minutes across threads, can notify. Each CC destination counts independently. Only eligible decisions count, including those in preview. Off-mode traffic contributes no history. Mode changes affect new decisions only. A suppressed item stays suppressed after cooldown, restart, or a switch to off. Inbox status, priority and message access do not change.

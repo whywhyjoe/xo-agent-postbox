@@ -72,13 +72,29 @@ test('G15 plan does no network or writes, validates snapshots and privately resu
   write('wrangler.json',config);
   const path = join(root,'operator.json');
   const record = stage => run('--apply','--target',path,'--record',stage);
+  const predeploy = () => run('--predeploy','--target',path,'--config','wrangler.json');
+  await assert.rejects(run('--predeploy'),/Use --plan/);
+  await assert.rejects(run('--predeploy','--plan','--target',path),/Use --plan/);
   for (const changes of [{origin:'https://other.example.workers.dev'},{account:'x'},{databaseId:'x'},
     {applied:null},{applied:[null]},{applied:['unknown.sql']},{applied:['0001_test.sql','0001_test.sql']}]) {
     write('operator.json',{...target,...changes});
     await assert.rejects(record('configured'),/inconsistent|migration/);
+    await assert.rejects(predeploy(),/inconsistent|migration/);
   }
   write('operator.json',target);
   await run('--plan','--target',path);
+  await assert.rejects(predeploy(),/pending/);
+  write('operator.json',{...target,applied:['0001_test.sql']});
+  await assert.rejects(predeploy(),/migrated/);
+  write('operator.json',target);
+  const modes = [{POSTBOX_NOTIFY:'sensitive-typo'},{POSTBOX_DISPATCH:'sensitive-typo'},{POSTBOX_NOTIFY:'enforce'}];
+  for (const vars of modes) {
+    write('wrangler.json',{...config,vars});
+    await assert.rejects(predeploy(),new RegExp(Object.keys(vars)[0]));
+    await assert.rejects(record('deployed'),new RegExp(Object.keys(vars)[0]));
+  }
+  config.vars = {POSTBOX_NOTIFY:'preview',POSTBOX_DISPATCH:'paused'};
+  write('wrangler.json',config);
   assert.equal(existsSync(join(root,'.local')),false);
   await record('configured');
   const journal = join(root,'.local/setup-state.json');
@@ -89,6 +105,13 @@ test('G15 plan does no network or writes, validates snapshots and privately resu
   const {keys,secrets} = generate();
   write('.local/clients.json',keys);
   await assert.rejects(record('keys'),/Incomplete credential pair/);
+  await assert.rejects(predeploy(),/Incomplete credential pair/);
+  for (const vars of modes) {
+    write('.local/worker-secrets.json',{...secrets,...vars});
+    await assert.rejects(predeploy(),new RegExp(Object.keys(vars)[0]));
+    await assert.rejects(record('deployed'),new RegExp(Object.keys(vars)[0]));
+  }
+  assert.doesNotMatch(log.join(' '),/sensitive-typo/);
   write('.local/worker-secrets.json',secrets);
   await record('keys');
   const saved = read();
@@ -102,6 +125,8 @@ test('G15 plan does no network or writes, validates snapshots and privately resu
   // remaining boundary. Provider observations here are synthetic.
   write('wrangler.json',config);
   target.applied=['0001_test.sql'];
+  write('operator.json',target);
+  await assert.rejects(predeploy(),/migrated/);
   for(const stage of ['migrated','deployed','verified']){
     if(stage==='deployed')target.workerExists=true;
     write('operator.json',target);
@@ -111,10 +136,22 @@ test('G15 plan does no network or writes, validates snapshots and privately resu
     },/interrupted after/);
     const committed=read();
     assert.equal(JSON.parse(committed).stage,stage);
+    await predeploy();
+    assert.equal(read(),committed);
     await record(stage);
     assert.equal(read(),committed);
     assert.equal(readFileSync(join(root,'.local/clients.json'),'utf8')===JSON.stringify(keys),true);
   }
+  write('operator.json',{...target,applied:[]});
+  await assert.rejects(predeploy(),/pending/);
+  write('operator.json',target);
+  write('.local/worker-secrets.json',{...secrets,POSTBOX_NOTIFY:'off'});
+  await assert.rejects(predeploy(),/Conflicting POSTBOX_NOTIFY/);
+  write('.local/worker-secrets.json',{...secrets,POSTBOX_DISPATCH:'paused'});
+  await assert.rejects(predeploy(),/differs/);
+  write('.local/worker-secrets.json',secrets);
+  write('.local/setup-state.json',{...JSON.parse(read()),pair:''});
+  await assert.rejects(predeploy(),/differs|Invalid setup checkpoint/);
   write('wrangler.connectors.json',config);
   await assert.rejects(run('--plan'),/Choose one/);
 });

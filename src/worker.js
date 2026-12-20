@@ -3,7 +3,7 @@ import {googleGrant, googleMcpPath, googleOAuth, googleOAuthPath, googleUnauthor
 import {registry,publicAccount,managedAccount,keyPattern,resolveAccount,accountId} from './accounts.js';
 import {mcp} from './mcp.js';
 import {drain} from './events.js';
-import {runRetention} from './retention.js';
+import {scheduled} from './scheduled.js';
 import {delivery} from './notifications.js';
 import {describe,withDescriptions} from './descriptions.js';
 
@@ -304,13 +304,7 @@ async function handle(req,env,configured,actor){
   throw new Problem(404,'Not found.');
 }
 export default {
-  async scheduled(event,env){
-    try{await drain(env,true)}
-    finally{
-      const preview=await runRetention(env);
-      if(preview)console.log('Postbox retention preview',preview);
-    }
-  },
+  scheduled,
   async fetch(req,env,ctx){
     try{
       const url=new URL(req.url);

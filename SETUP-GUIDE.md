@@ -45,8 +45,22 @@ Repeat the second command with each following step name in order.
 | configured | Match the authoritative configuration to the approved snapshot. The first record can create an owner-only `.local` directory. Existing installations require their protected matching key pair. |
 | keys | Only for a verified new Worker with neither key file present, run `npm run keys` once after the configured checkpoint. Otherwise reuse both files. Setup checks the client keys against the Worker digests and registry. |
 | migrated | With an approved recovery point, apply only pending migrations with `npx --no-install wrangler d1 migrations apply DB --remote --config wrangler.json`. Recheck history, update the snapshot and verify no pending migrations remain. |
-| deployed | Check a deployment dry run, then use the authorized manual deployment command. Use the secret file only for a fresh Worker. Preserve all existing bindings on upgrade. Confirm active revision, configuration, origin and D1, then set `workerExists` to true in the snapshot. |
+| deployed | Run the predeploy check below and inspect a deployment dry run before the authorized manual deployment. Use the secret file only for a fresh Worker. Preserve all existing bindings on upgrade. Confirm active revision, configuration, origin and D1, then set `workerExists` to true in the snapshot. |
 | verified | Verify public liveness, unauthorized rejection and authorized identity and directory discovery with [doctor](DOCTOR.md). Save client outcomes separately. Live mail tests require separate authorization. |
+
+### Before deployment
+
+After recording `migrated`, refresh the operator snapshot and run this read-only check with the same configuration.
+
+```sh
+npm run setup -- --predeploy --target /private/operator.json --config wrangler.json
+```
+
+Stop on failure. The check requires all source migrations in order, the protected credential pair and a matching journal at `migrated` or later. For this release, `applied` must list all eight filenames from `0001_mail.sql` through `0008_retired_accounts.sql`. It compares local evidence only. It cannot query the provider or block a direct Wrangler command.
+
+For this release leave `POSTBOX_NOTIFY` unset or choose `off` or `preview`. Leave `POSTBOX_DISPATCH` unset for delivery or use `paused` to suspend dispatch. Check dashboard settings, retained secrets and deployment overrides separately. The predeploy check and the `deployed` and `verified` records reject enforcement, invalid values and conflicts in the selected configuration and local secret file.
+
+### Recovery
 
 If interrupted, inspect the matching journal with the selected-target plan, compare hosting receipts and resume at the last verified step. Repeating that record is safe. If a remote command’s result is uncertain, inspect its effect before retrying. Never rerun key creation, create another resource or send another probe by default. A missing or conflicting partner requires restoring the matching originals from protected backup. Do not replace keys to repair a partial install.
 

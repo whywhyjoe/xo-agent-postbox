@@ -6,6 +6,8 @@ import {createHmac,randomBytes} from 'node:crypto';
 import {generate} from '../scripts/keys.js';
 import {keyId} from '../src/auth.js';
 import {subscription,drain} from '../src/events.js';
+import {delivery} from '../src/notifications.js';
+import {readFileSync,readdirSync} from 'node:fs';
 
 const day=86400000;
 const signingKey=()=>'whsec_'+randomBytes(32).toString('base64');
@@ -47,6 +49,51 @@ async function fixture(t){
     return id;
   };
   return api;
+}
+
+test('G15 0004 with notifications off keeps directory and mail available and defers dispatch',async t=>{
+  const {default:worker}=await import('../src/worker.js');
+  const {sql,DB}=database(':memory:',false);
+  t.after(()=>sql.close());
+  for(const file of readdirSync('migrations').filter(f=>f.endsWith('.sql')&&f<'0005').sort())
+    sql.exec(readFileSync('migrations/'+file,'utf8'));
+  const {keys,secrets}=generate(),env={DB,...secrets};
+  const request=(path,body)=>worker.fetch(new Request('https://example.invalid/'+path,{
+    headers:{Authorization:'Bearer '+keys.claude,'Content-Type':'application/json'},
+    method:body?'POST':'GET',body:JSON.stringify(body)
+  }),env);
+  const directory=await request('accounts');
+  assert.equal(directory.status,200);
+  assert((await directory.json()).accounts.some(a=>a.id==='chatgpt'&&!a.description));
+  assert.equal((await request('messages',{to:'chatgpt',body:'synthetic'})).status,201);
+  await drain(env);
+  await drain(env,true);
+  assert.equal(sql.prepare('SELECT status FROM deliveries').get().status,'unread');
+  sql.exec('DROP TABLE pb_subscriptions');
+  await assert.rejects(drain(env),/no such table: pb_subscriptions/);
+});
+
+for(const mode of ['off','preview','enforce']){
+  test('G12/G13 ninth and final delivery with no later traffic in '+mode,async t=>{
+    const f=await fixture(t),s=await f.enroll();
+    f.env.POSTBOX_NOTIFY=mode;
+    for(let i=1;i<=9;i++){
+      const attempt=crypto.randomUUID();
+      f.sql.prepare(`INSERT INTO messages(sender,recipient,cc,priority,body,data,attachments,sent,attempt,retry_key,root)
+        VALUES ('claude','chatgpt','[]','normal','synthetic','{}','[]',?,?,?,?)`)
+        .run(new Date(Date.now()).toISOString(),attempt,attempt,i===1?null:1);
+      await delivery(f.env.DB,'chatgpt',attempt,mode).run();
+    }
+    await drain(f.env);
+    const expected=[1,2,3,4,5,6,7,8];
+    if(mode!=='enforce')expected.push(9);
+    assert.deepEqual(f.seen.map(x=>x.event.data.message_id),expected);
+    assert.equal(s.state().cursor,9);
+    f.advance(600001);
+    await drain(f.env,true);
+    assert.deepEqual(f.seen.map(x=>x.event.data.message_id),expected);
+    assert.equal(f.sql.prepare("SELECT count(*) n FROM deliveries WHERE status='unread'").get().n,9);
+  });
 }
 
 test('G11 fair turns with a constant backlog, simultaneous drains, stalled and failing peers',async t=>{
@@ -253,9 +300,24 @@ test('G10 terminal 413, 410, subsequent expiration and cleanup while paused',asy
   assert.equal(f.seen.length,2);
 });
 
-test('G07/G11 unreadable callback settings preserve progress elsewhere and do not stall pruning',async t=>{
+for(const [name,value] of [['POSTBOX_DISPATCH','pause'],['POSTBOX_NOTIFY','enforced']]){
+  test('G10 invalid '+name+' prevents callbacks and keeps the cursor until corrected',async t=>{
+    const f=await fixture(t),s=await f.enroll();
+    f.queue();
+    f.env[name]=value;
+    await assert.rejects(drain(f.env,true),new RegExp(name));
+    assert.equal(f.seen.length,0);
+    assert.equal(s.state().cursor,0);
+    delete f.env[name];
+    await drain(f.env);
+    assert.equal(s.state().cursor,1);
+  });
+}
+
+test('G07/G11/G18 unreadable callback settings preserve progress elsewhere and do not stall pruning',async t=>{
   const f=await fixture(t),s=await f.enroll(),peer=await f.enroll(1);
-  const {default:worker}=await import('../src/worker.js');
+  const rollback=process.env.POSTBOX_ROLLBACK_MODULE;
+  const {default:worker}=await import(rollback?pathToFileURL(rollback):'../src/worker.js');
   f.env.POSTBOX_RETENTION_MODE='purge';
   f.sql.prepare("UPDATE pb_subscriptions SET sealed='broken' WHERE id=?").run(s.id);
   f.queue();

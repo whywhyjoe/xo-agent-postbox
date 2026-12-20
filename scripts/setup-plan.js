@@ -4,6 +4,7 @@ import {lstatSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {parseArgs} from 'node:util';
 import {accountId, keyPattern, registry, resolveAccount} from '../src/accounts.js';
+import {validateModes} from '../src/modes.js';
 import {profileExists, readPrivate, saveProfile, withProfileLock} from '../skills/postbox/scripts/profile.mjs';
 
 const stages = ['configured','keys','migrated','deployed','verified'];
@@ -47,6 +48,13 @@ function confirm(config, selected, target, migrations) {
     applied.every((file,i) => typeof file === 'string' && file === migrations[i]),
     'Expected the exact applied migration prefix from this database. Resolve unknown or out-of-order history first.');
   return migrations.slice(applied.length);
+}
+
+function checkModes(source, release) {
+  requireThat(source && typeof source === 'object' && !Array.isArray(source),'Expected a JSON object for Worker variables or secrets.');
+  validateModes(source);
+  requireThat(!release || source.POSTBOX_NOTIFY !== 'enforce',
+    'This release requires POSTBOX_NOTIFY unset, off or preview.');
 }
 
 export function verifyPair(keys, secrets, vars = {}) {
@@ -100,7 +108,7 @@ export function advance(previous, stage, selection, pair, pending, exists) {
   const index = stages.indexOf(stage);
   const last = previous ? stages.indexOf(previous.stage) : -1;
   requireThat(!previous || (last >= 0 && previous.selection === selection &&
-    (!previous.pair || previous.pair === pair)), 'Saved target, configuration or credential pair differs. Reconcile the original setup first.');
+    (previous.pair === undefined || previous.pair === pair)), 'Saved target, configuration or credential pair differs. Reconcile the original setup first.');
   requireThat(index >= 0 && (index === last || index === last + 1),
     'Missing or out-of-order checkpoint. Verify the last recorded step before continuing.');
   requireThat(pair || (!exists && index === 0),'Recover the original credential pair before continuing.');
@@ -113,16 +121,17 @@ export async function plan(args, root = process.cwd()) {
   let v;
   try {
     const parsed = parseArgs({args,tokens:true,options:{
-      plan:{type:'boolean'}, apply:{type:'boolean'}, config:{type:'string'}, target:{type:'string'},
+      plan:{type:'boolean'}, apply:{type:'boolean'}, predeploy:{type:'boolean'}, config:{type:'string'}, target:{type:'string'},
       record:{type:'string'}, guide:{type:'boolean'}, directory:{type:'string'}
     }});
     const flags = parsed.tokens.filter(t => t.kind === 'option').map(t => t.name);
     requireThat(new Set(flags).size === flags.length && !Object.values(parsed.values).includes(''));
     v = parsed.values;
   } catch { throw Error('Invalid setup options. See SETUP-GUIDE.md.'); }
-  requireThat(Boolean(v.plan) !== Boolean(v.apply) && (!v.directory || v.guide) &&
+  requireThat([v.plan,v.apply,v.predeploy].filter(Boolean).length === 1 && (!v.directory || v.guide) &&
+    (!v.predeploy || v.target) &&
     (v.apply ? v.target && stages.includes(v.record) : v.record === undefined) &&
-    (!v.guide || (v.plan && v.target)), 'Use --plan, or --apply --target FILE --record STEP. See SETUP-GUIDE.md.');
+    (!v.guide || (v.plan && v.target)), 'Use --plan, --predeploy --target FILE or --apply --target FILE --record STEP. See SETUP-GUIDE.md.');
   const local = join(root,'.local');
   const journal = join(local,'setup-state.json');
   const configs = ['wrangler.json','wrangler.connectors.json'].filter(f => profileExists(join(root,f)));
@@ -133,6 +142,8 @@ export async function plan(args, root = process.cwd()) {
   const file = v.config ?? configs[0];
   const config = file && load(join(root,file));
   const selected = file && binding(config);
+  const release = v.predeploy || ['deployed','verified'].includes(v.record);
+  if (config?.vars !== undefined) checkModes(config.vars,release);
   const migrations = readdirSync(join(root,'migrations')).filter(f => f.endsWith('.sql')).sort();
   requireThat(migrations.length && migrations.every(f => /^\d{4}_[a-z0-9_]+\.sql$/.test(f)),'Unexpected migration layout.');
   const [major, minor] = process.versions.node.split('.').map(Number);
@@ -161,16 +172,26 @@ export async function plan(args, root = process.cwd()) {
     let pair, installed;
     if (count === 2) {
       const [keys,secrets] = paths.map(f => load(f,true));
+      checkModes(secrets,release);
+      for (const key of ['POSTBOX_NOTIFY','POSTBOX_DISPATCH'])
+        requireThat(!(key in (config.vars ?? {}) && key in secrets) || config.vars[key] === secrets[key],
+          'Conflicting ' + key + ' in configuration and protected secrets.');
       installed = verifyPair(keys,secrets,config.vars);
       pair = digest(JSON.stringify(secrets));
     }
     const prior = profileExists(journal) ? load(journal,true) : undefined;
     requireThat(prior === undefined || (prior && stages.includes(prior.stage) &&
       (prior.stage === 'configured' || typeof prior.pair === 'string')), 'Invalid setup checkpoint. Restore the original operator journal.');
+    if (v.predeploy) {
+      requireThat(!pending.length,'Confirm pending migrations were applied to this DB first.');
+      requireThat(stages.indexOf(prior?.stage) >= stages.indexOf('migrated'),
+        'Record the migrated checkpoint before deployment.');
+    }
     if (prior || v.apply) {
       const next = advance(prior,v.record ?? prior.stage,selection,pair,pending,target.workerExists);
       if (v.apply && prior?.stage !== next.stage) saveProfile(journal,next);
       console.log('Operator checkpoint ' + next.stage + '. No remote changes made.');
+      if (v.predeploy) console.log('Local predeploy checks passed against the operator snapshot. Verify live settings separately.');
     }
     if (v.guide) {
       requireThat(installed,'Recover the matching configured registry and key pair for the guide.');

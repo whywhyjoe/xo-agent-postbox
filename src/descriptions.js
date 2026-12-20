@@ -7,9 +7,16 @@ export async function withDescriptions(db, directory, configured) {
   const accounts = [...directory.values()].map(publicAccount);
   const ids = accounts.filter(a => a.enabled).map(a => a.id);
   if (!ids.length) return accounts;
-  const {results} = await db.prepare(`SELECT actor, managed, ${columns} FROM pb_descriptions
-    WHERE actor IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all();
-  const byId = new Map(results.map(row => [row.actor, row]));
+  let byId;
+  try {
+    const {results} = await db.prepare(`SELECT actor, managed, ${columns} FROM pb_descriptions
+      WHERE actor IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all();
+    byId = new Map(results.map(row => [row.actor, row]));
+  } catch (error) {
+    if (!/no such table: (?:main\.)?pb_descriptions\b/i.test(error.message)) throw error;
+    console.warn('Postbox directory lacks descriptions. Apply pending migrations.');
+    return accounts;
+  }
   for (const account of accounts) {
     const row = byId.get(account.id);
     if (row && row.managed === Number(!configured.has(account.id))) {

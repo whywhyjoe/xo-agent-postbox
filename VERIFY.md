@@ -16,7 +16,9 @@ Each benchmark sample includes preparing statements. The directory adds one boun
 
 ## Upgrade and fallback
 
-Preserve the existing registry, key bindings, enrollment policy, OAuth settings and cron. Confirm backups and apply pending migrations in filename order. Migration 0005 adds optional descriptions, 0006 adds dispatch state and 0007 adds nullable delivery decisions and indexes. Start with notifications unchanged. Use [preview and pause controls](DISPATCH.md) before any enforcement.
+Preserve the existing registry, key bindings, enrollment policy, OAuth settings and cron. Confirm backups and apply pending migrations in filename order. Migration 0005 adds optional descriptions, 0006 adds dispatch state, 0007 adds nullable delivery decisions and indexes, and 0008 reserves retired managed IDs. Run the [predeploy check](SETUP-GUIDE.md#before-deployment). Keep [notification limits](DISPATCH.md) off or in preview for this release.
+
+The compatibility entry point uses the candidate scheduler so retention runs even when callback settings cannot be opened. G18 checks pruning during that failure as well as cursor progress for a healthy peer.
 
 From the verified clean candidate, run `node scripts/rollback.js BASE_SHA ../new-fallback-directory` with the full trusted pre-upgrade commit in your Git history. This assembles that revision's application plus the candidate dispatcher and tests the combination locally against a queued retry and suppressed events. A failed test disqualifies the output. Use the resulting worker.js as the compatibility entry point only under an approved release plan. Keep the upgraded database. Follow [the rollback sequence](DISPATCH.md#roll-back-without-losing-mail) before considering the original dispatcher.
 

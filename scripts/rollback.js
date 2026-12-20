@@ -11,10 +11,16 @@ git('merge-base','--is-ancestor',base,'HEAD');
 const out=resolve(destination);
 mkdirSync(out,{mode:0o700});
 writeFileSync(join(out,'package.json'),'{"type":"module"}\n');
-for(const file of ['accounts','auth','google-oauth','mcp','retention','worker'])
+for(const file of ['accounts','auth','google-oauth','mcp','retention'])
   writeFileSync(join(out,file+'.js'),git('show',base+':src/'+file+'.js'));
-copyFileSync('src/events.js',join(out,'events.js'));
+writeFileSync(join(out,'base-worker.js'),git('show',base+':src/worker.js'));
+for(const file of ['events','modes','scheduled'])
+  copyFileSync('src/'+file+'.js',join(out,file+'.js'));
 const worker=join(out,'worker.js');
+writeFileSync(worker,`import base from './base-worker.js';
+import {scheduled} from './scheduled.js';
+export default {...base,scheduled};
+`);
 execFileSync(process.execPath,['--experimental-sqlite','--test','--test-name-pattern','G18','tests/events.test.js'],
   {stdio:'inherit',env:{...process.env,POSTBOX_ROLLBACK_MODULE:worker}});
 console.log('Compatibility source tested at',worker);

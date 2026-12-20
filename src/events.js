@@ -1,4 +1,5 @@
 import {query,random,hex,sha,keyId,secret} from './auth.js';
+import {validateModes} from './modes.js';
 
 const name='message.created';
 // Keep inactive rows briefly so a renewal spanning expiry can still compare
@@ -134,23 +135,36 @@ export async function subscription(method,p,env,actor,grant){
 
 // The mailbox is the queue. A failed callback never changes mail status or blocks the send.
 export async function drain(env,cleanup=false){
+  let ready;
+  try{
+    ready=await readySubscriptions(env,cleanup);
+  }catch(error){
+    if(!/no such (?:table: (?:main\.)?pb_dispatch_gone|index: pb_service_order|column: d\.notify)\b/i.test(error.message))throw error;
+    console.warn('Postbox callbacks deferred. Apply pending migrations.');
+    return;
+  }
+  if(!ready.length)return;
+  // Share a bounded amount of work across subscriptions. Never end the invocation
+  // with another subscription still sending or writing its checkpoint.
+  const budget=Math.min(9,Math.floor(10/ready.length));
+  const outcomes=await Promise.allSettled(ready.map(row=>deliver(env,row.id,budget)));
+  const failures=outcomes.filter(r=>r.status==='rejected').map(r=>r.reason);
+  if(failures.length)throw new AggregateError(failures,'Postbox delivery incomplete. Retry on next trigger.');
+}
+async function readySubscriptions(env,cleanup){
   const now=Date.now();
   if(cleanup)await env.DB.batch([
     ...['pb_subscriptions','pb_codes','pb_grants'].map(table=>
       query(env,'DELETE FROM '+table+' WHERE expires<=?',table==='pb_subscriptions'?now-cleanupGrace:now)),
     query(env,'DELETE FROM pb_dispatch_gone WHERE observed_at<=?',now-86400000)
   ]);
-  if(env.POSTBOX_DISPATCH==='paused')return;
+  validateModes(env);
+  if(env.POSTBOX_DISPATCH==='paused')return [];
+  // Resolve the decision column before claiming a lease on a partial upgrade.
   const ready=await query(env,`SELECT s.id FROM pb_subscriptions s INDEXED BY pb_service_order
     WHERE expires>? AND due<=? AND lease_until<=? AND EXISTS
-    (SELECT 1 FROM deliveries WHERE recipient=s.actor AND seq>s.cursor) ORDER BY service_order LIMIT 4`,now,now,now).all();
-  if(!ready.results.length)return;
-  // Share a bounded amount of work across subscriptions. Never end the invocation
-  // with another subscription still sending or writing its checkpoint.
-  const budget=Math.min(9,Math.floor(10/ready.results.length));
-  const outcomes=await Promise.allSettled(ready.results.map(row=>deliver(env,row.id,budget)));
-  const failures=outcomes.filter(r=>r.status==='rejected').map(r=>r.reason);
-  if(failures.length)throw new AggregateError(failures,'Postbox delivery incomplete. Retry on next trigger.');
+    (SELECT d.notify FROM deliveries d WHERE recipient=s.actor AND seq>s.cursor) ORDER BY service_order LIMIT 4`,now,now,now).all();
+  return ready.results;
 }
 async function deliver(env,id,budget){
   const lease=random(),now=Date.now();

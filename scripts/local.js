@@ -7,6 +7,8 @@ import {join,resolve,dirname} from 'node:path';
 import {generate} from './keys.js';
 import {probe} from './doctor.js';
 import {catalogChecks} from './doctor-inspect.js';
+import candidate from '../src/worker.js';
+import {drain} from '../src/events.js';
 
 export function localConfig(config){
   const [db]=config.d1_databases;
@@ -66,6 +68,17 @@ export async function local(){
       ].map(q=>db.prepare(q)));
       before=await snapshot(db);
       assert(before.every(rows=>rows.length===1));
+      // Verify the actual D1 missing-schema errors before applying the upgrade.
+      const {keys,secrets}=generate(),env={DB:db,...secrets};
+      const directory=await candidate.fetch(new Request('https://example.invalid/accounts',{
+        headers:{Authorization:'Bearer '+keys.claude}
+      }),env);
+      assert.equal(directory.status,200);
+      assert((await directory.json()).accounts.some(a=>a.id==='previous'&&!a.description));
+      await drain(env);
+      await drain(env,true);
+      assert.deepEqual(await snapshot(db),before);
+      console.log('PASS: legacy D1 directory and deferred dispatch before upgrade');
     }finally{await old.dispose()}
     for(const file of readdirSync('migrations').filter(f=>f.endsWith('.sql')&&f>='0005'))
       copyFileSync(join('migrations',file),join(dir,'migrations',file));
