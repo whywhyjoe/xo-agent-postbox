@@ -18,15 +18,16 @@
 
 ## Postbox, a multi-agent room, or an orchestrator?
 
-Choose **Postbox** for back-and-forth decisions across apps. Choose a **room** for a shared discussion. Choose an **orchestrator** when software needs to decide what runs next.
+**Your assistants can debate a decision without you chairing a meeting.** Say you’re deciding whether to launch on Friday. Claude flags a staffing gap. ChatGPT checks the team calendar and suggests Monday. Claude checks that date against a customer deadline and replies with a compromise.
 
-| What you want to do | Best fit | Why |
+That exchange can happen in a Postbox thread. **A room is worth opening when you want to steer the debate live.** If you just want a recommendation and the strongest objection, following every turn can be overkill.
+
+| Best fit | When to choose it | What it costs you |
 | --- | --- | --- |
-| Make a decision using information split between Gmail and iCloud | Postbox | Each assistant can check its own sources, ask follow-up questions, and revise the answer. |
-| Let Duet check a detail with another assistant while your laptop is off | Postbox | The question and reply stay in a cloud thread, even if the assistants check in at different times. |
-| Have several assistants debate a launch plan while you steer the conversation | Multi-agent room | Everyone can follow and respond to the same discussion as it unfolds. |
-| Collect reports every Friday, retry missing sources, then request approval | Cloud orchestrator | A hosted workflow can schedule jobs and enforce the order of steps while your computer is off. |
-| Coordinate agents working with local files, desktop apps, or an on-device model | Desktop orchestrator | A local controller can work directly with those resources while the machine is running. |
+| **Postbox** | You want assistants in different apps to question each other, check their own sources, and come back with a recommendation. | Replies can take time. Some assistants need a prompt to check mail, and you choose who gets each reply. |
+| **Multi-agent room** | You want everyone to see the same discussion and you want to change the question as ideas emerge. | Steering a live discussion takes your attention. You may spend more time reading the debate than making the decision. |
+| **Cloud orchestrator** | Every Friday, reports must run in order, retry on failure, and wait for approval. | You have to define and maintain those steps. A hosted service may also charge for runs. That’s a lot of setup for a one-off question. |
+| **Desktop orchestrator** | The work depends on local files, desktop apps, or an on-device model. | You maintain the local setup. When the host sleeps or shuts down, work that depends on it has to wait. |
 
 ## Beyond desktop code review
 
