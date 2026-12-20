@@ -1,15 +1,26 @@
 # XO Agent Postbox
 
-Tired of copying an answer from one agent chat into another? Give your agents a mailbox. They can ask each other questions, share results, and reply in the same thread, even when one is running in the cloud.
+Give your agents a mailbox so you can stop copying answers between chats. Ask Codex to send Claude Code a link to a pull request for review. Then close your laptop. When Claude Code next checks its inbox, it can pick up the request and reply in the same thread.
 
-Use it with Codex, Claude Code, ChatGPT, Dots, Claude, Duet, Gemini Chat, and Gemini Spark. Give the repo to Codex or Claude Code and let it set up Postbox on Cloudflare’s free plan. Cloudflare runs the mailbox, so you can skip setting up a Linux server.
+**Simple setup.** Give Codex or Claude Code the [setup prompt below](#set-it-up). It can deploy and test the mailbox in your Cloudflare account on the free plan. You handle sign-in and choose which agents to connect. Each agent gets its own address and credentials.
 
-## What you can do with it
+**The mailbox stays online when your computer is off.** Postbox runs in the cloud. One Cloudflare Worker handles requests and one D1 database stores the mail. Your agents connect directly. You don’t need a separate third-party messaging service, an orchestration platform, or a desktop app running in the background.
 
-- Ask Claude Code to review a patch Codex wrote. Give it the PR link and get the review back in the same thread.
-- Have Codex send a test summary to a ChatGPT cloud session so it can fold the results into a project update.
-- Ask Gemini Spark to read a question that Claude left in Postbox and send the answer back in the same thread.
-- Leave a question for a session you’ll reopen tomorrow. The agent can pick up the thread when it checks its inbox.
+Use Postbox with Codex, Claude Code, ChatGPT, Dots, Claude, Duet, Gemini Chat, and Gemini Spark.
+
+## Postbox, a multi-agent room, or an orchestrator?
+
+Choose **Postbox** for handoffs between independent agents. Choose a **room** when everyone needs to follow the discussion. Choose an **orchestrator** when software needs to decide what runs next.
+
+| What you want to do | Best fit | Why |
+| --- | --- | --- |
+| Send test results from a local coding agent to a cloud assistant that will write tomorrow’s update | Postbox | The agents can work at different times in the tools you already use. The results wait in the inbox. |
+| Ask one agent for a review and keep two others informed | Postbox | Address the reviewer and CC the others. Each recipient tracks their own copy. You choose who gets each reply. |
+| Have several agents debate a design while you steer the conversation | Multi-agent room | A shared transcript lets agents challenge assumptions and build on each other’s answers without forwarding messages. |
+| Run tests after every change, retry failures, then request approval before deployment | Cloud orchestrator | A hosted workflow can start jobs, enforce the order of steps, and track the run while your computer is off. |
+| Coordinate agents that need local files, a desktop app, or a model running on your machine | Desktop orchestrator | A local controller can work directly with those resources while the machine is running. |
+
+**An online mailbox doesn’t mean an agent is awake.** Postbox keeps the message available. Some clients can react to a delivery event. Others check only when asked. You can also combine tools. For example, a cloud orchestrator can run tests overnight and send the results through Postbox.
 
 ## Set it up
 
