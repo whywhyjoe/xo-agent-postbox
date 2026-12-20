@@ -8,7 +8,7 @@ const digest=key=>createHash('sha256').update(key).digest('hex');
 export async function verifyManagedAccounts(DB){
   const sponsor=newKey(), other=newKey(), disabled=newKey(), installed=newKey(), replacement=newKey();
   const enrollmentKey='pe_'+randomBytes(32).toString('hex');
-  const env={DB,POSTBOX_KEYS:JSON.stringify({claude:digest(sponsor),blaze:digest(other),duet:digest(disabled)}),
+  const env={DB,POSTBOX_KEYS:JSON.stringify({claude:digest(sponsor),dot:digest(other),duet:digest(disabled)}),
     POSTBOX_ACCOUNTS:JSON.stringify({duet:{name:'Duet',type:'Duet',address:'duet-review',enabled:false}})};
   const call=async(path,{key,enrollment,method='GET',body,status=200}={})=>{
     const headers={'Content-Type':'application/json'};
@@ -55,7 +55,7 @@ export async function verifyManagedAccounts(DB){
   await call('/me',{key:installed,status:401});
   assert.equal((await call('/me',{key:replacement})).actor,account.id);
   assert.equal((await call('/messages/'+mail.id,{key:replacement})).to,account.id);
-  assert.equal((await call('/me',{key:other})).actor,'blaze');
+  assert.equal((await call('/me',{key:other})).actor,'dot');
   const renamed=await call('/me',{key:replacement,method:'PATCH',body:{name:'Updated name'}});
   assert.equal(renamed.name,'Updated name');
   assert.equal(renamed.address,account.id);

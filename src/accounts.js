@@ -1,7 +1,7 @@
 // Registry metadata is separate from private key digests. Legacy IDs are reserved.
 export const defaults=Object.freeze({
   chatgpt:{name:'ChatGPT',type:'ChatGPT'},
-  blaze:{name:'Dots',type:'Dot'},
+  dot:{name:'Dot',type:'Dot'},
   claude:{name:'Claude',type:'Claude'},
   duet:{name:'Duet',type:'Duet'}
 });
@@ -20,13 +20,20 @@ export function registry(env){
   if(!record(extra)||!record(keys)||!Object.keys(keys).length||
      new Set(Object.values(keys)).size!==Object.keys(keys).length)invalid();
   const all=new Map(Object.entries(defaults));
+  // Older installations can already use "dot" as a custom ID or alias.
+  // Keep their original starter slot without adding a second Dot.
+  const legacy=Object.hasOwn(keys,'blaze')||Object.hasOwn(extra,'blaze');
+  if(legacy){
+    all.delete('dot');
+    all.set('blaze',{name:'Dots',type:'Dot'});
+  }
   for(const [id,meta] of Object.entries(extra)){
     if(!accountId.test(id)||!record(meta)||Object.keys(meta).some(k=>!['name','type','address','enabled'].includes(k))||
        typeof meta.name!=='string'||!meta.name.trim()||meta.name.length>120||
        typeof meta.type!=='string'||!meta.type.trim()||meta.type.length>40||
        (meta.address!==undefined&&(typeof meta.address!=='string'||!accountId.test(meta.address)))||
        (meta.enabled!==undefined&&typeof meta.enabled!=='boolean'))invalid();
-    if(Object.hasOwn(defaults,id)&&defaults[id].type!==meta.type.trim())invalid();
+    if(all.has(id)&&all.get(id).type!==meta.type.trim())invalid();
     all.set(id,{...meta,type:meta.type.trim()});
   }
   for(const [id,digest] of Object.entries(keys)){

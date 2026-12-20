@@ -7,6 +7,39 @@ import {runRetention} from '../src/retention.js';
 import {verifyRetention} from './retention.js';
 import {verifyManagedAccounts} from './managed-accounts.js';
 import {verifyGoogleOAuth} from './google-oauth.js';
+import {generate} from '../scripts/keys.js';
+import {registry,openaiAccount} from '../src/accounts.js';
+
+test('starter names are neutral and display names do not change routing',()=>{
+  const {keys,secrets}=generate();
+  const ids=['chatgpt','claude','dot','duet'];
+  assert.deepEqual(Object.keys(keys).sort(),ids);
+  assert.deepEqual([...registry(secrets).keys()].sort(),ids);
+  const partial=registry({POSTBOX_KEYS:JSON.stringify({claude:'b'.repeat(64)})});
+  assert.deepEqual([...partial.keys()].sort(),ids);
+  const env={...secrets,POSTBOX_ACCOUNTS:JSON.stringify({
+    dot:{name:'Scout',type:'Dot'},duet:{name:'Echo',type:'Duet'}
+  })};
+  const accounts=registry(env);
+  assert.equal(accounts.get('dot').name,'Scout');
+  assert.equal(accounts.get('duet').name,'Echo');
+  for(const id of ['dot','duet']){
+    assert.equal(accounts.get(id).address,id);
+    assert.equal(accounts.get(id).digest,registry(secrets).get(id).digest);
+  }
+  assert(openaiAccount(env,'dot'));
+});
+
+test('existing Dot credentials, connector identity and alias survive an upgrade',()=>{
+  const env={POSTBOX_KEYS:JSON.stringify({blaze:'a'.repeat(64)})};
+  assert(openaiAccount(env,'blaze'));
+  assert(!registry(env).has('dot'));
+  env.POSTBOX_ACCOUNTS=JSON.stringify({blaze:{name:'Custom',type:'Dot',address:'dot'}});
+  const account=registry(env).get('blaze');
+  assert.equal(account.address,'dot');
+  assert.equal(account.digest,'a'.repeat(64));
+  assert.equal(account.name,'Custom');
+});
 
 function fixture(){
   const sql=new DatabaseSync(':memory:');

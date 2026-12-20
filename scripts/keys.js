@@ -60,7 +60,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     if(['.local/clients.json','.local/worker-secrets.json'].some(existsSync))throw Error('Existing files detected. Refusing to rotate or overwrite keys.');
     const {keys,secrets}=generate();
     save('.local/clients.json',keys);save('.local/worker-secrets.json',secrets);
-    console.log('Generated legacy local credentials. Only digests go to the Worker. Keep .local private.');
+    console.log('Generated starter credentials. Only digests go to the Worker. Keep .local private.');
   }else{
     const opts={};
     for(let i=0;i<args.length;i+=2){

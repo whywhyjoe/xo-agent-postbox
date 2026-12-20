@@ -90,7 +90,7 @@ export async function verifyRetention(DB){
   assert.equal(await q("SELECT expires FROM pb_message_receipts WHERE retry_key='retain-root'").first(),null);
 
   // Race a new reply against pruning after the parent has been read, before the send transaction.
-  const parent=await send(201,'blaze',{to:'claude',body:'Racing parent'},'retain-race-parent');
+  const parent=await send(201,'dot',{to:'claude',body:'Racing parent'},'retain-race-parent');
   await sent(parent.id,5);
   const racing={
     prepare(sql){return DB.prepare(sql)},
@@ -99,11 +99,11 @@ export async function verifyRetention(DB){
       return DB.batch(ops);
     }
   };
-  await send(404,'claude',{to:'blaze',replyTo:parent.id,body:'Racing reply'},'retain-race-reply',racing);
+  await send(404,'claude',{to:'dot',replyTo:parent.id,body:'Racing reply'},'retain-race-reply',racing);
   assert.equal(await q("SELECT id FROM messages WHERE retry_key='retain-race-reply'").first(),null);
 
   for(let i=0;i<26;i++){
-    const m=await send(201,'blaze',{to:'claude',body:'Retention batch item'},'retain-batch-'+i);
+    const m=await send(201,'dot',{to:'claude',body:'Retention batch item'},'retain-batch-'+i);
     await sent(m.id,5);
   }
   const before=await count('messages');

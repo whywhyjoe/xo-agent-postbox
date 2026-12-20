@@ -6,7 +6,7 @@ import {smoke,workerOrigin} from '../scripts/smoke.js';
 import {randomBytes,createHash} from 'node:crypto';
 
 export async function verify(DB){
-  const actors=['chatgpt','blaze','claude','duet'];
+  const actors=['chatgpt','dot','claude','duet'];
   const keys=Object.fromEntries(actors.map(a=>[a,'pb_'+randomBytes(32).toString('hex')]));
   const env={DB,POSTBOX_KEYS:JSON.stringify(Object.fromEntries(actors.map(a=>[a,createHash('sha256').update(keys[a]).digest('hex')])))};
   async function call(actor,path,method='GET',body,key){
@@ -45,11 +45,11 @@ export async function verify(DB){
   assert.deepEqual((await get('claude',item)).data,root.data);
   assert.deepEqual((await get('duet',item)).attachments,root.attachments);
   assert.equal((await get('chatgpt',item)).status,null);
-  await expect(404,'blaze',item);
-  await expect(404,'blaze',item,'PATCH',{status:'done'});
+  await expect(404,'dot',item);
+  await expect(404,'dot',item,'PATCH',{status:'done'});
   await expect(404,'chatgpt',item,'PATCH',{status:'done'});
-  assert.deepEqual(await get('blaze','/messages?box=all&to=claude'),[]);
-  assert.deepEqual(await get('blaze','/threads/'+m.id),[]);
+  assert.deepEqual(await get('dot','/messages?box=all&to=claude'),[]);
+  assert.deepEqual(await get('dot','/threads/'+m.id),[]);
   assert.equal((await get('chatgpt','/messages?box=sent&to=duet')).length,1);
   const matches='/messages?to=claude&from=chatgpt&project=pilot&priority=high&status=unread&data.account=O%27Brien&data.amount=42&data.flag=true&q=100%25&since='+encodeURIComponent(m.sent);
   const [compact]=await get('claude',matches);
@@ -64,8 +64,8 @@ export async function verify(DB){
   assert.deepEqual(await expect(200,'chatgpt','/messages','POST',root,'first'),m);
   await expect(409,'chatgpt','/messages','POST',{...root,body:'altered'},'first');
   const reply={to:'chatgpt',body:'Hello back',replyTo:m.id};
-  await expect(404,'blaze','/messages','POST',reply);
-  await expect(400,'claude','/messages','POST',{...reply,to:'blaze'});
+  await expect(404,'dot','/messages','POST',reply);
+  await expect(400,'claude','/messages','POST',{...reply,to:'dot'});
   const replies=await Promise.all([1,2].map(()=>call('claude','/messages','POST',reply,'repeat')));
   assert.deepEqual(replies.map(x=>x.code).sort(),[200,201]);
   assert.deepEqual(replies[0].value,replies[1].value);
@@ -84,21 +84,21 @@ export async function verify(DB){
   assert.equal((await get('claude','/messages?before='+page.headers.get('X-Next-Before')))[0].id,m.id);
   const th=await call('chatgpt','/threads/'+m.id+'?limit=2');
   assert.equal((await get('chatgpt','/threads/'+m.id+'?after='+th.headers.get('X-Next-After')))[0].id,last.id);
-  await send('blaze',{to:'duet',body:'Check'},'first');
-  assert.equal((await get('duet','/messages?status=unread'))[0].from,'blaze');
+  await send('dot',{to:'duet',body:'Check'},'first');
+  assert.equal((await get('duet','/messages?status=unread'))[0].from,'dot');
   // This is the only signal a later notification adapter needs.
   const events=(await DB.prepare('SELECT seq,message_id,recipient FROM deliveries ORDER BY seq').all()).results;
   assert.equal(events.length,5);
   assert.equal(new Set(events.map(e=>e.seq)).size,5);
   assert.deepEqual(events.filter(e=>e.message_id===m.id).map(e=>e.recipient),['claude','duet']);
   // Simulate a failed delivery and check the entire write rolls back.
-  await DB.prepare("CREATE TRIGGER force_failure BEFORE INSERT ON deliveries WHEN NEW.recipient='blaze' BEGIN SELECT RAISE(ABORT,'injected failure'); END").run();
-  await expect(500,'duet','/messages','POST',{to:'blaze',body:'rollback'},'rollback');
+  await DB.prepare("CREATE TRIGGER force_failure BEFORE INSERT ON deliveries WHEN NEW.recipient='dot' BEGIN SELECT RAISE(ABORT,'injected failure'); END").run();
+  await expect(500,'duet','/messages','POST',{to:'dot',body:'rollback'},'rollback');
   assert.deepEqual(await get('duet','/messages?box=sent'),[]);
-  assert.deepEqual(await get('blaze','/messages'),[]);
+  assert.deepEqual(await get('dot','/messages'),[]);
   await DB.prepare('DROP TRIGGER force_failure').run();
-  await send('duet',{to:'blaze',body:'rollback'},'rollback');
-  assert.equal((await get('blaze','/messages')).length,1);
+  await send('duet',{to:'dot',body:'rollback'},'rollback');
+  assert.equal((await get('dot','/messages')).length,1);
   await localSmoke(DB);
   await checkConnectors(DB);
   await checkAccounts(DB);

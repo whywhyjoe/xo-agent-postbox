@@ -22,10 +22,11 @@ export async function smoke(origin,keys,request=fetch){
     return response.json();
   };
   await call(null,'/messages','GET',undefined,undefined,401);
-  for(const actor of ['chatgpt','blaze','claude','duet']){
+  const dot=Object.hasOwn(keys,'blaze')?'blaze':'dot';
+  for(const actor of ['chatgpt',dot,'claude','duet']){
     check((await call(actor,'/me')).actor===actor,'wrong actor');
   }
-  for(const [from,to,other] of [['chatgpt','claude','duet'],['blaze','duet','chatgpt']]){
+  for(const [from,to,other] of [['chatgpt','claude','duet'],[dot,'duet','chatgpt']]){
     const message={to,body:'Synthetic ping',project:'postbox-smoke',data:{probe:tag}};
     const first=await call(from,'/messages','POST',message,tag,201);
     const retry=await call(from,'/messages','POST',message,tag);

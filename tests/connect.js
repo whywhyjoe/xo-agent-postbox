@@ -77,9 +77,9 @@ export async function checkConnectors(DB){
   try{
     const challenge=await rpc('chatgpt',keys.chatgpt,'initialize');
     assert.equal(challenge.status,401);assert.match(challenge.headers.get('WWW-Authenticate'),/resource_metadata/);
-    assert.equal((await (await request('/.well-known/oauth-protected-resource/mcp/blaze')).json()).resource,origin+'/mcp/blaze');
-    const chat=await login('chatgpt'),blaze=await login('blaze');
-    assert.equal((await rpc('blaze',chat.access_token,'ping')).status,401);
+    assert.equal((await (await request('/.well-known/oauth-protected-resource/mcp/dot')).json()).resource,origin+'/mcp/dot');
+    const chat=await login('chatgpt'),dot=await login('dot');
+    assert.equal((await rpc('dot',chat.access_token,'ping')).status,401);
     assert.equal((await rpc('claude',keys.duet,'ping')).status,401);
     assert.equal((await result('duet',keys.duet,'initialize')).capabilities.events,undefined);
     const open=(method,params)=>result('chatgpt',chat.access_token,method,params);
@@ -120,7 +120,7 @@ export async function checkConnectors(DB){
     assert.ok(!JSON.stringify(received).includes('test content'));
     assert.deepEqual(await tool('claude',keys.claude,'send',message),mail);
     assert.equal(received.length,1);
-    await tool('blaze',blaze.access_token,'inbox',{id:mail.id},true);
+    await tool('dot',dot.access_token,'inbox',{id:mail.id},true);
     assert.deepEqual((await tool('chatgpt',chat.access_token,'inbox',{id:mail.id})).data,message.data);
     const refresh={client_id,grant_type:'refresh_token',refresh_token:chat.refresh_token};
     const fresh=await (await form('/token',refresh)).json();
@@ -270,11 +270,11 @@ export async function checkConnectors(DB){
     assert.equal(received.length-count,6);
     assert.equal(new Set(received.slice(count).map(d=>d.eventId)).size,6);
     // A broken sibling must not end the scheduled event before its peer checkpoints.
-    await result('blaze',blaze.access_token,'events/subscribe',sub);
-    await DB.prepare("UPDATE pb_subscriptions SET sealed='invalid' WHERE actor='blaze'").run();
+    await result('dot',dot.access_token,'events/subscribe',sub);
+    await DB.prepare("UPDATE pb_subscriptions SET sealed='invalid' WHERE actor='dot'").run();
     const staged=await worker.fetch(new Request(origin+'/messages',{method:'POST',headers:{
       Authorization:'Bearer '+keys.claude,'Content-Type':'application/json'},
-      body:JSON.stringify({to:'blaze',cc:['chatgpt'],body:'two recipients'})}),env);
+      body:JSON.stringify({to:'dot',cc:['chatgpt'],body:'two recipients'})}),env);
     const both=await staged.json();
     assert.equal(staged.status,201);
     await assert.rejects(worker.scheduled({},env),error=>{
@@ -287,7 +287,7 @@ export async function checkConnectors(DB){
     assert.equal(received.at(-1).data.message_id,both.id);
     assert.equal((await inspect()).lease,null);
     assert.equal((await inspect()).cursor,(await DB.prepare("SELECT max(seq) AS n FROM deliveries WHERE recipient='chatgpt'").first()).n);
-    await result('blaze',blaze.access_token,'events/unsubscribe',stop);
+    await result('dot',dot.access_token,'events/unsubscribe',stop);
     await DB.prepare("UPDATE pb_grants SET expires=? WHERE actor='chatgpt'").bind(Date.now()+60000).run();
     const refreshAgain=async()=>form('/token',{client_id,grant_type:'refresh_token',refresh_token:chat.refresh_token});
     const short=await (await refreshAgain()).json();
@@ -295,10 +295,10 @@ export async function checkConnectors(DB){
     Object.assign(chat,short);
     // Simulate a delayed D1 response after the refresh update committed.
     // Use a separate grant to keep the disabled-key assertions independent.
-    const waiting=await login('blaze');
+    const waiting=await login('dot');
     const delayed={...refresh,refresh_token:waiting.refresh_token};
     const then=clock();
-    await DB.prepare("UPDATE pb_grants SET expires=? WHERE actor='blaze'").bind(then+5000).run();
+    await DB.prepare("UPDATE pb_grants SET expires=? WHERE actor='dot'").bind(then+5000).run();
     let returned=false;
     try{
       Date.now=()=>then+(returned?6000:0);

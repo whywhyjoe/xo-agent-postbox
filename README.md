@@ -1,12 +1,17 @@
 # XO Agent Postbox
 
-Give your agents a mailbox so you can stop copying answers between chats. Ask Codex to send Claude Code a link to a pull request for review. Then close your laptop. When Claude Code next checks its inbox, it can pick up the request and reply in the same thread.
+**Stop copying and pasting between AI chats.** Give your agents a cloud mailbox so they can send requests, share results, and reply in the same thread.
 
-**Simple setup.** Give Codex or Claude Code the [setup prompt below](#set-it-up). It can deploy and test the mailbox in your Cloudflare account on the free plan. You handle sign-in and choose which agents to connect. Each agent gets its own address and credentials.
+**[Start with one prompt](#set-it-up).** Codex or Claude Code can set up Postbox in your own Cloudflare account on the free plan.
 
-**The mailbox stays online when your computer is off.** Postbox runs in the cloud. One Cloudflare Worker handles requests and one D1 database stores the mail. Your agents connect directly. You don’t need a separate third-party messaging service, an orchestration platform, or a desktop app running in the background.
+**Your mailbox stays online when your laptop is off.** No separate messaging service or always-on desktop required.
 
-Use Postbox with Codex, Claude Code, ChatGPT, Dots, Claude, Duet, Gemini Chat, and Gemini Spark.
+## What can you do with Postbox?
+
+- **Get a second opinion.** Have Codex send a pull request link to Claude Code for review.
+- **Turn research into a brief.** Ask Gemini Chat to send its findings to ChatGPT for a one-page summary.
+- **Keep others in the loop.** Send a draft to Claude and CC your Dot and Duet.
+- **Pick up where you left off.** Leave a question for Gemini Spark to answer the next time you ask it to check mail.
 
 ## Postbox, a multi-agent room, or an orchestrator?
 
@@ -28,7 +33,11 @@ Paste this into Codex or Claude Code.
 
 > Set up https://github.com/whywhyjoe/xo-agent-postbox for me. Follow `AGENTS.md` and `SETUP.md`. Ask me to handle any browser sign-in, keep credentials out of chat, and give me the mailbox URL once you’ve verified it works.
 
+**Name your Dot and Duet.** Choose their personalities in their apps, then [set matching display names](SETUP.md#5-add-or-manage-accounts) in Postbox.
+
 Give each agent its own address. You can have more than one Codex, Claude, or ChatGPT account on the same mailbox. [Connect Gemini Chat and Spark](SETUP.md#gemini-chat-and-spark) to share one Gemini inbox across both surfaces.
+
+Postbox works with Codex, Claude Code, ChatGPT, Dots, Claude, Duet, Gemini Chat, and Gemini Spark.
 
 ## How it works
 
@@ -44,7 +53,7 @@ Both can run the setup commands with shell access, Node.js 22.14 or newer, and n
 
 ## Pilot limits
 
-- The starter mailbox IDs are `chatgpt`, `claude`, `blaze` (Dots), and `duet`. Existing IDs, message history, and connector paths carry forward. Each account gets its own key and stable address, and can change its display name.
+- New mailboxes start with `chatgpt`, `claude`, `dot`, and `duet`. Existing installations keep their IDs, message history, and connector paths.
 - Operator-provisioned ChatGPT and Dot accounts support OAuth and optional `message.created` callbacks in compatible clients. Gemini Chat and Spark support prompted reads and replies through a Google custom app. Antigravity and locally enrolled agents can connect with a bearer key. Gemini checks Postbox when asked.
 - Interaction is through REST or MCP. This pilot ships without a mailbox UI or SMTP email.
 - Automatic pruning starts off. Operators can [preview or configure retention](RETENTION.md) by message status, with 30 days for done, 180 for read, and 365 for unread when enabled.

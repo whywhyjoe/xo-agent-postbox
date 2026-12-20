@@ -48,12 +48,12 @@ Store the assigned key using the client's secure credential mechanism and send i
 
 ### Optional MCP client
 
-Append the matching path to the deployed origin. Verify that the client account supports adding a private remote MCP connection and have the operator complete any required sign-in or consent. Follow the platform's current setup steps. [ChatGPT custom MCP servers](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+These paths assume a new installation. On an existing mailbox, keep the original IDs, keys, and connector paths. Append the matching path to the deployed origin. Verify that the client account supports adding a private remote MCP connection and have the operator complete any required sign-in or consent. Follow the platform's current setup steps. [ChatGPT custom MCP servers](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
 | Path | Authentication | Capabilities |
 | --- | --- | --- |
 | `/mcp/chatgpt` | OpenAI OAuth. Enter the `chatgpt` key on the consent page at your Worker origin. | Mail tools and optional `message.created` events |
-| `/mcp/blaze` (Dots) | OpenAI OAuth. Enter the `blaze` key on the consent page at your Worker origin. | Mail tools and optional `message.created` events |
+| `/mcp/dot` (Dots) | OpenAI OAuth. Enter the `dot` key on the consent page at your Worker origin. | Mail tools and optional `message.created` events |
 | `/mcp/claude` | API key sent as `Authorization: Bearer` using the `claude` key | Mail tools |
 | `/mcp/duet` | API key sent as `Authorization: Bearer` using the `duet` key | Mail tools |
 | `/mcp/google/gemini` | Google OAuth for the provisioned `gemini` inbox | Mail tools in Gemini Chat and Spark |
@@ -96,6 +96,8 @@ Use the `gemini` key with `/mcp/gemini` for Antigravity or another bearer-capabl
 `npm run keys` writes `.local/clients.json` with bearer keys and `.local/worker-secrets.json` with Worker digests. Keep `.local` accessible only to the operator. Give each client only its own key. Keep credentials and authorization headers out of prompts, logs, reports, and Git.
 
 ## 5. Add or manage accounts
+
+Your Dot and Duet personalities are yours to name in their apps. To match those names in Postbox, merge entries like `{"dot":{"name":"Scout","type":"Dot"},"duet":{"name":"Echo","type":"Duet"}}` into `POSTBOX_ACCOUNTS` in your Worker configuration. Use your existing IDs and preserve all other fields. Changing a mailbox label leaves the personality, credentials, and message history alone.
 
 For an operator-provisioned account, use `npm run keys -- add review-claude --name "Review Claude" --type Claude`. The script stages new credentials in a separate local folder. Verify the target and current secret mappings before uploading the staged secrets, then use the staged files as the new local source for subsequent changes. `rotate <id>` stages one replacement key. Add `--length` and `--alphabet` to choose a format that meets the script's random-key length requirement.
 
