@@ -4,6 +4,7 @@ import {registry,publicAccount,managedAccount,keyPattern,resolveAccount,accountI
 import {mcp} from './mcp.js';
 import {drain} from './events.js';
 import {runRetention} from './retention.js';
+import {describe,withDescriptions} from './descriptions.js';
 
 // Postbox. One credential per assistant, independent of any future notification transport.
 function accounts(env){try{return registry(env)}catch{throw new Problem(503,'Invalid mailbox configuration.')}}
@@ -277,11 +278,15 @@ async function handle(req,env,configured,actor){
   check(env.DB,'Missing D1 binding.',503);
   const identity=actor??await identify(req,env.DB,configured);
   const me=identity.id;
+  if(path==='/me/description'&&['GET','PATCH'].includes(method)){
+    const body=method==='PATCH'?await read(req):null;
+    return respond(await describe(env.DB,identity,configured.has(me),body,check));
+  }
   if(path==='/me'&&method==='GET')return respond({actor:me,...publicAccount(identity),...(!configured.has(me)&&{managed:true})});
   if(path==='/me'&&method==='PATCH')return rename(req,env.DB,identity,configured);
   if(path==='/me/key'&&method==='PUT')return rotate(req,env.DB,identity,configured,env);
   if(path==='/accounts'&&method==='POST')return register(req,env.DB,identity,configured,env);
-  if(path==='/accounts'&&method==='GET')return respond({accounts:[...(await directory(env.DB,configured)).values()].map(publicAccount)});
+  if(path==='/accounts'&&method==='GET')return respond({accounts:await withDescriptions(env.DB,await directory(env.DB,configured),configured)});
   if(path==='/messages'){
     if(method==='GET')return list(url,env.DB,me,await directory(env.DB,configured));
     if(method==='POST')return send(req,env.DB,me,await directory(env.DB,configured));

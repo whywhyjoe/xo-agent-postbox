@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {verify} from './contract.js';
 import {runRetention} from '../src/retention.js';
 import {verifyRetention} from './retention.js';
 import {verifyManagedAccounts} from './managed-accounts.js';
 import {verifyGoogleOAuth} from './google-oauth.js';
+import {verifyDescriptions} from './descriptions.js';
 import {generate} from '../scripts/keys.js';
 import {registry,openaiAccount} from '../src/accounts.js';
 
@@ -41,10 +42,12 @@ test('existing Dot credentials, connector identity and alias survive an upgrade'
   assert.equal(account.name,'Custom');
 });
 
-function fixture(){
+function fixture(legacy=false){
   const sql=new DatabaseSync(':memory:');
-  sql.exec(readFileSync('migrations/0001_mail.sql','utf8'));
-  sql.exec(readFileSync('migrations/0002_connectors.sql','utf8'));
+  for(const file of readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort()){
+    if(legacy&&file.startsWith('0003_'))break;
+    sql.exec(readFileSync('migrations/'+file,'utf8'));
+  }
   const DB={
     prepare(query){
       const stmt=sql.prepare(query); let values=[];
@@ -63,25 +66,22 @@ function fixture(){
 test('Postbox HTTP contract, retention and managed accounts on SQLite',async()=>{
   const {sql,DB}=fixture();
   try{
-    sql.exec(readFileSync('migrations/0003_retention.sql','utf8'));
-    sql.exec(readFileSync('migrations/0004_managed_accounts.sql','utf8'));
     await verify(DB);
     await verifyRetention(DB);
     await verifyManagedAccounts(DB);
+    await verifyDescriptions(DB);
   }finally{sql.close()}
 });
 
 test('Gemini OAuth consent, MCP read and reply, renewal and disconnect on SQLite', async () => {
   const {sql, DB} = fixture();
   try {
-    sql.exec(readFileSync('migrations/0003_retention.sql', 'utf8'));
-    sql.exec(readFileSync('migrations/0004_managed_accounts.sql', 'utf8'));
     await verifyGoogleOAuth(DB);
   } finally { sql.close(); }
 });
 
 test('Retention migration gives legacy done deliveries a full window',async()=>{
-  const {sql,DB}=fixture();
+  const {sql,DB}=fixture(true);
   try{
     sql.exec(`
       INSERT INTO messages(sender,recipient,cc,priority,body,data,attachments,sent,attempt,retry_key)
