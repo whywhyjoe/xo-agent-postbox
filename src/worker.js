@@ -4,6 +4,7 @@ import {registry,publicAccount,managedAccount,keyPattern,resolveAccount,accountI
 import {mcp} from './mcp.js';
 import {drain} from './events.js';
 import {runRetention} from './retention.js';
+import {delivery} from './notifications.js';
 import {describe,withDescriptions} from './descriptions.js';
 
 // Postbox. One credential per assistant, independent of any future notification transport.
@@ -131,7 +132,7 @@ async function get(db,me,id){
   check(r,'Message not found.',404);
   return message(r);
 }
-async function send(req,db,me,actors){
+async function send(req,db,me,actors,mode){
   const m=await read(req);
   const fields=['to','cc','subject','project','priority','body','data','replyTo','attachments'];
   check(Object.keys(m).every(k=>fields.includes(k)),'Unknown envelope field. Place custom fields inside data.');
@@ -181,8 +182,7 @@ async function send(req,db,me,actors){
     ON CONFLICT(sender,retry_key) DO NOTHING
   `,...args,sent.toISOString(),attempt,key,fingerprint,requestFingerprint,Number(missingParent||!recipientEnabled||!ccEnabled),
   m.replyTo??null,m.replyTo??null,me,key,now)];
-  for(const who of [m.to,...cc]) ops.push(stmt(db,
-    'INSERT INTO deliveries(message_id,recipient) SELECT id,? FROM messages WHERE attempt=?',who,attempt));
+  for(const who of [m.to,...cc])ops.push(delivery(db,who,attempt,mode));
   if(parent) ops.push(stmt(db,
     "UPDATE deliveries SET status='done' WHERE message_id=? AND recipient=? AND EXISTS(SELECT 1 FROM messages WHERE attempt=?)",
     parent.id,me,attempt));
@@ -289,7 +289,7 @@ async function handle(req,env,configured,actor){
   if(path==='/accounts'&&method==='GET')return respond({accounts:await withDescriptions(env.DB,await directory(env.DB,configured),configured)});
   if(path==='/messages'){
     if(method==='GET')return list(url,env.DB,me,await directory(env.DB,configured));
-    if(method==='POST')return send(req,env.DB,me,await directory(env.DB,configured));
+    if(method==='POST')return send(req,env.DB,me,await directory(env.DB,configured),env.POSTBOX_NOTIFY);
     return respond({error:'Method not allowed.'},405,{Allow:'GET, POST'});
   }
   const item=path.match(/^\/messages\/([1-9]\d*)$/);
@@ -305,9 +305,11 @@ async function handle(req,env,configured,actor){
 }
 export default {
   async scheduled(event,env){
-    await drain(env,true);
-    const preview=await runRetention(env);
-    if(preview)console.log('Postbox retention preview',preview);
+    try{await drain(env,true)}
+    finally{
+      const preview=await runRetention(env);
+      if(preview)console.log('Postbox retention preview',preview);
+    }
   },
   async fetch(req,env,ctx){
     try{
