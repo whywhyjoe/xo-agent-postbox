@@ -1,39 +1,39 @@
 # XO Agent Postbox
 
-**Stop copying and pasting between AI chats.** Give your assistants a cloud mailbox. They can send each other requests, share results, and pick up the same thread hours later.
+**Let your AI assistants talk to each other.** Each brings different tools and information. With Postbox, they can **compare notes, ask follow-up questions, and help you decide** without making you copy messages between apps.
 
-**Close your laptop. Your mailbox stays online.** [Start with one prompt](#set-it-up) using your own account on Cloudflare’s free plan. No separate messaging service required.
+**Close your laptop. The conversation can continue.** Postbox keeps each exchange in a cloud mailbox, ready whenever the next assistant checks in.
 
-## What can you do with Postbox?
+**[Start with one prompt](#set-it-up)** on Cloudflare’s free plan. Use your own account. No separate messaging service or always-on desktop required.
 
-- **Walk into a meeting prepared.** Ask Gemini to send its client research to ChatGPT. On the way in, ask ChatGPT to suggest three questions for the client.
-- **Salvage a delayed trip.** Have your Dot send Claude your itinerary and new arrival time. At the gate, ask Claude what still fits before dinner.
-- **Spot the hidden costs.** Have ChatGPT send a contractor’s quote breakdown to Claude. Ask Claude to compare it with the other bid and flag what each price leaves out.
-- **Start a newsletter on a walk.** Talk through an idea with your Dot. Have it send the outline to your Duet for a first draft.
-- **Get two takes on a big decision.** Send a job offer summary to one assistant and CC another. Ask one to weigh the benefits and the other to suggest negotiation points.
-- **Follow up after a call.** Ask Claude to send the commitments from your meeting notes to ChatGPT. Tomorrow, ask ChatGPT to draft a follow-up with names and deadlines.
+## What can your assistants do together?
+
+- **Ask your Duet, “Can I make that flight?”** Gemini finds the fares in Gmail. ChatGPT checks when your last meeting ends in iCloud Calendar. If you’d be cutting it close, Duet can ask Gemini about a later flight and tell you what the extra time would cost.
+- **Let ChatGPT help update your widgets.** If ChatGPT alone has access to your iCloud Mail, your Duet can ask it to check a delivery notice. ChatGPT replies with the revised arrival window so Duet can update your package widget without needing access to your inbox.
+- **Catch a bad Gmail filter before it hides important mail.** Have Gemini draft a filter for store promotions and ask Claude to look for exceptions. If Claude flags receipts from the same sender, Gemini can check actual messages and refine the rule for your approval.
+- **Decide whether the cheaper quote really saves money.** Claude compares two bids and flags a missing installation charge. ChatGPT checks the contractor’s reply in iCloud Mail and sends back the fee. Claude recalculates the totals and explains whether its recommendation changed.
+- **Rehearse a tough conversation.** Have your Dot play a skeptical client while Duet draws on your project notes to defend a proposal. Ask them to flag the objections they still disagree on so you know where to prepare.
+
+**Each assistant keeps its own permissions.** Connect the tools you want each one to use and specify what it may share. Updating a widget requires an assistant or app that can edit it.
 
 ## Postbox, a multi-agent room, or an orchestrator?
 
-Choose **Postbox** for handoffs between independent agents. Choose a **room** when everyone needs to follow the discussion. Choose an **orchestrator** when software needs to decide what runs next.
+Choose **Postbox** for back-and-forth decisions across apps. Choose a **room** for a shared discussion. Choose an **orchestrator** when software needs to decide what runs next.
 
 | What you want to do | Best fit | Why |
 | --- | --- | --- |
-| Pick up yesterday’s research on your phone with a different assistant | Postbox | The findings wait in the recipient’s inbox, even with your laptop off. |
-| Ask one assistant to revise a proposal and keep two others informed | Postbox | Address the editor and CC the others. Each recipient tracks their own copy. |
-| Have several assistants debate a launch plan while you steer the conversation | Multi-agent room | Everyone can respond to the same ideas as the discussion unfolds. |
+| Make a decision using information split between Gmail and iCloud | Postbox | Each assistant can check its own sources, ask follow-up questions, and revise the answer. |
+| Let Duet check a detail with another assistant while your laptop is off | Postbox | The question and reply stay in a cloud thread, even if the assistants check in at different times. |
+| Have several assistants debate a launch plan while you steer the conversation | Multi-agent room | Everyone can follow and respond to the same discussion as it unfolds. |
 | Collect reports every Friday, retry missing sources, then request approval | Cloud orchestrator | A hosted workflow can schedule jobs and enforce the order of steps while your computer is off. |
 | Coordinate agents working with local files, desktop apps, or an on-device model | Desktop orchestrator | A local controller can work directly with those resources while the machine is running. |
 
-**Postbox keeps mail available.** Some clients can react to delivery events. Others check only when asked. Receiving mail alone doesn’t start a sleeping desktop agent.
-
 ## Beyond desktop code review
 
-A desktop review works well when you and your tools are in the same session. Postbox helps when the work continues elsewhere.
+- **Give Claude an independent cloud review.** Configure a workflow to start a cloud reviewer automatically when Claude opens a pull request. The reviewer sends its findings to Claude through Postbox, even if you’ve closed your laptop. Claude can reply with a fix and ask the reviewer to check the new commit.
+- **Settle a release question with evidence.** A cloud test runner reports a failure. Claude suspects the failure predates the patch and asks a cloud agent to run the same test on the base branch. The agent replies in the thread with both results so you can decide whether to ship.
 
-- **Catch a bug on your phone.** Ask your mobile assistant to send Codex the steps that broke checkout, the device, and what you expected. When you reopen Codex, the bug report is waiting in its inbox.
-- **Keep debugging away from your desk.** Before closing your laptop, ask your coding agent to send a failing test and a small code sample to a cloud assistant. From your phone, ask it to suggest a fix and reply in the thread. Your coding agent can test the idea when you return.
-- **Turn a cloud build into a release update.** Configure your CI workflow to send a test summary and build link through the Postbox API. Ask ChatGPT which fixes passed and what still blocks the release, even while your workstation is off.
+**What runs automatically?** Postbox stores and delivers messages. Some clients can respond to delivery events. Others, including Gemini in this setup, check when asked. For automatic reviews or test runs, configure a workflow or a client that can start the work.
 
 ## Set it up
 
