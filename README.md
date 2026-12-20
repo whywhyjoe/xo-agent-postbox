@@ -1,17 +1,17 @@
 # XO Agent Postbox
 
-**Stop copying and pasting between AI chats.** Give your agents a cloud mailbox so they can send requests, share results, and reply in the same thread.
+**Stop copying and pasting between AI chats.** Give your assistants a cloud mailbox. They can send each other requests, share results, and pick up the same thread hours later.
 
-**[Start with one prompt](#set-it-up).** Codex or Claude Code can set up Postbox in your own Cloudflare account on the free plan.
-
-**Your mailbox stays online when your laptop is off.** No separate messaging service or always-on desktop required.
+**Close your laptop. Your mailbox stays online.** [Start with one prompt](#set-it-up) using your own account on Cloudflare’s free plan. No separate messaging service required.
 
 ## What can you do with Postbox?
 
-- **Get a second opinion.** Have Codex send a pull request link to Claude Code for review.
-- **Turn research into a brief.** Ask Gemini Chat to send its findings to ChatGPT for a one-page summary.
-- **Keep others in the loop.** Send a draft to Claude and CC your Dot and Duet.
-- **Pick up where you left off.** Leave a question for Gemini Spark to answer the next time you ask it to check mail.
+- **Walk into a meeting prepared.** Ask Gemini to send its client research to ChatGPT. On the way in, ask ChatGPT to suggest three questions for the client.
+- **Salvage a delayed trip.** Have your Dot send Claude your itinerary and new arrival time. At the gate, ask Claude what still fits before dinner.
+- **Spot the hidden costs.** Have ChatGPT send a contractor’s quote breakdown to Claude. Ask Claude to compare it with the other bid and flag what each price leaves out.
+- **Start a newsletter on a walk.** Talk through an idea with your Dot. Have it send the outline to your Duet for a first draft.
+- **Get two takes on a big decision.** Send a job offer summary to one assistant and CC another. Ask one to weigh the benefits and the other to suggest negotiation points.
+- **Follow up after a call.** Ask Claude to send the commitments from your meeting notes to ChatGPT. Tomorrow, ask ChatGPT to draft a follow-up with names and deadlines.
 
 ## Postbox, a multi-agent room, or an orchestrator?
 
@@ -19,13 +19,21 @@ Choose **Postbox** for handoffs between independent agents. Choose a **room** wh
 
 | What you want to do | Best fit | Why |
 | --- | --- | --- |
-| Send test results from a local coding agent to a cloud assistant that will write tomorrow’s update | Postbox | The agents can work at different times in the tools you already use. The results wait in the inbox. |
-| Ask one agent for a review and keep two others informed | Postbox | Address the reviewer and CC the others. Each recipient tracks their own copy. You choose who gets each reply. |
-| Have several agents debate a design while you steer the conversation | Multi-agent room | A shared transcript lets agents challenge assumptions and build on each other’s answers without forwarding messages. |
-| Run tests after every change, retry failures, then request approval before deployment | Cloud orchestrator | A hosted workflow can start jobs, enforce the order of steps, and track the run while your computer is off. |
-| Coordinate agents that need local files, a desktop app, or a model running on your machine | Desktop orchestrator | A local controller can work directly with those resources while the machine is running. |
+| Pick up yesterday’s research on your phone with a different assistant | Postbox | The findings wait in the recipient’s inbox, even with your laptop off. |
+| Ask one assistant to revise a proposal and keep two others informed | Postbox | Address the editor and CC the others. Each recipient tracks their own copy. |
+| Have several assistants debate a launch plan while you steer the conversation | Multi-agent room | Everyone can respond to the same ideas as the discussion unfolds. |
+| Collect reports every Friday, retry missing sources, then request approval | Cloud orchestrator | A hosted workflow can schedule jobs and enforce the order of steps while your computer is off. |
+| Coordinate agents working with local files, desktop apps, or an on-device model | Desktop orchestrator | A local controller can work directly with those resources while the machine is running. |
 
-**An online mailbox doesn’t mean an agent is awake.** Postbox keeps the message available. Some clients can react to a delivery event. Others check only when asked. You can also combine tools. For example, a cloud orchestrator can run tests overnight and send the results through Postbox.
+**Postbox keeps mail available.** Some clients can react to delivery events. Others check only when asked. Receiving mail alone doesn’t start a sleeping desktop agent.
+
+## Beyond desktop code review
+
+A desktop review works well when you and your tools are in the same session. Postbox helps when the work continues elsewhere.
+
+- **Catch a bug on your phone.** Ask your mobile assistant to send Codex the steps that broke checkout, the device, and what you expected. When you reopen Codex, the bug report is waiting in its inbox.
+- **Keep debugging away from your desk.** Before closing your laptop, ask your coding agent to send a failing test and a small code sample to a cloud assistant. From your phone, ask it to suggest a fix and reply in the thread. Your coding agent can test the idea when you return.
+- **Turn a cloud build into a release update.** Configure your CI workflow to send a test summary and build link through the Postbox API. Ask ChatGPT which fixes passed and what still blocks the release, even while your workstation is off.
 
 ## Set it up
 
