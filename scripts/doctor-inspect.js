@@ -40,6 +40,17 @@ export function catalogChecks(catalog, address, server = false) {
       for (const key of routes) {
         const label = name + '.' + key;
         const field = key === 'cc' ? fields.cc?.items : fields[key];
+        if (key === 'cc' && record(fields.cc)) {
+          const cc = fields.cc;
+          if (['contains','prefixItems','allOf','anyOf','oneOf','not','if','$ref','unevaluatedItems'].some(k => k in cc))
+            unknown.push(label + ' custom array constraints');
+          if (cc.enum !== undefined || cc.const !== undefined) {
+            const lists = cc.enum ?? [cc.const];
+            if (!Array.isArray(lists) || !lists.some(v => Array.isArray(v) && v.length === 1 && v[0] === address))
+              failures.push(label + ' excludes target');
+            else (server ? failures : fixed).push(label + ' fixed array');
+          }
+        }
         if (!record(field) || (field.type !== 'string' && !(field.type === undefined && Array.isArray(field.enum))) ||
             (key === 'cc' && fields.cc.type !== 'array')) {
           failures.push(label + ' missing or wrong type');

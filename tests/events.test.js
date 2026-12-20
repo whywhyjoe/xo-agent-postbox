@@ -111,7 +111,8 @@ test('G17 dispatch uses indexed delivery seeks and bounded statements at saturat
   assert.equal(selects.length,9);
   for(const q of selects){
     const plan=f.sql.prepare('EXPLAIN QUERY PLAN '+q).all().map(r=>r.detail).join('\n');
-    assert.match(plan,/SEARCH (deliveries|d) USING (COVERING )?INDEX pb_delivery/);
+    // Newer SQLite prints EXISTS between the table name and USING.
+    assert.match(plan,/SEARCH (deliveries|d)( EXISTS)? USING (COVERING )?INDEX pb_delivery \(recipient=\? AND seq>\?\)/);
     assert.doesNotMatch(plan,/TEMP B-TREE|SCAN (deliveries|d|m)\b/);
   }
 });

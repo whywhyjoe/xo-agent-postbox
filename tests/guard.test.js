@@ -80,6 +80,30 @@ test('G06/G13 race, changed content, rollback and replay after reopen across 25 
   assert.equal(sql.prepare('SELECT count(*) n FROM deliveries').get().n,75);
 });
 
+test('G05 joining a later message cannot expose earlier private messages or other status',async t=>{
+  const {sql,DB}=database();
+  t.after(()=>sql.close());
+  const {keys,secrets}=generate();
+  const call=async(actor,path,body,status=body?201:200)=>{
+    const r=await worker.fetch(new Request('https://test.invalid'+path,{
+      method:body?'POST':'GET',headers:{Authorization:'Bearer '+keys[actor],'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    }),{DB,...secrets});
+    assert.equal(r.status,status);
+    return r.json();
+  };
+  const first=await call('claude','/messages',{to:'duet',body:'private'});
+  const second=await call('duet','/messages',{to:'claude',body:'shared',cc:['chatgpt'],replyTo:first.id});
+  const third=await call('chatgpt','/messages',{to:'duet',body:'direct',replyTo:second.id});
+  await call('chatgpt','/messages/'+first.id,undefined,404);
+  await call('claude','/messages/'+third.id,undefined,404);
+  const joined=await call('chatgpt','/threads/'+first.id);
+  assert.deepEqual(joined.map(m=>m.id),[second.id,third.id]);
+  assert.deepEqual(joined.map(m=>m.status),['done',null]);
+  assert.equal((await call('claude','/messages/'+second.id)).status,'unread');
+  assert.equal((await call('duet','/messages/'+second.id)).status,null);
+});
+
 test('G17 both budget probes use bounded indexes',t=>{
   const {sql}=fixture(t,'enforce');
   const plan=sql.prepare('EXPLAIN QUERY PLAN '+guardedInsert).all('a','a','','a','','test').map(x=>x.detail).join('\n');

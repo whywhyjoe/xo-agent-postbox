@@ -13,6 +13,16 @@ const actor = 'duet', origin = 'https://postbox.invalid', profile = {id:actor,or
 const inspect = (tools, server = false) => catalogChecks(tools,'gemini',server);
 const send = c => c.tools.find(t => t.name === 'send').inputSchema;
 
+test('G08 CC array restrictions cannot hide behind permissive item schemas',()=>{
+  const catalog=fixture(false);
+  const cc=send(catalog).properties.cc;
+  cc.enum=[['duet']];
+  assert.equal(inspect(catalog).sender.status,'FAIL');
+  delete cc.enum;
+  cc.contains={const:'duet'};
+  assert.equal(inspect(catalog).sender.status,'UNKNOWN');
+});
+
 test('G03/G08 CLI separates four-ID client from a dynamic server, repaired and missing exports', () => {
   function run(...args) {
     const p = spawnSync(process.execPath,['scripts/doctor.js','--json',...args],
@@ -30,6 +40,8 @@ test('G03/G08 CLI separates four-ID client from a dynamic server, repaired and m
   assert.equal(stale.checks.execution.status,'UNKNOWN');
   assert.match(stale.action,/Refresh this connector/);
   assert.equal(run('--fixture','repaired').code,0);
+  assert.equal(run('--fixture','stale','--fixture','repaired').code,2);
+  assert.equal(run('--profile','one','--profile','two').code,2);
   const unavailable = run('--installed','missing-catalog.json');
   assert.equal(unavailable.code,2);
   assert.equal(unavailable.checks['installed.sender'].status,'UNKNOWN');

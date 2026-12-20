@@ -85,10 +85,12 @@ export async function probe(profile, key, {actor, mcp}, request = fetch) {
 
 export async function diagnose(args) {
   const flags = ['fixture','profile','actor','target','target-id','installed','server','directory','skill','delivery'];
-  const {values:v} = parseArgs({args,options:{
+  const {values:v,tokens} = parseArgs({args,tokens:true,options:{
     ...Object.fromEntries(flags.map(k => [k,{type:'string'}])),mcp:{type:'boolean'},json:{type:'boolean'}
   }});
   const synthetic = v.fixture !== undefined;
+  const names=tokens.filter(t=>t.kind==='option').map(t=>t.name);
+  if(names.length!==new Set(names).size)throw Error('Select each input only once.');
   if (flags.some(k => v[k] === '') || [v.target,v.actor,v['target-id']].some(x => x !== undefined && !accountId.test(x)) ||
       (synthetic && (!['stale','repaired'].includes(v.fixture) || Object.keys(v).some(k => !['fixture','json'].includes(k)))) ||
       (v.profile && v.directory) || (v.mcp && (!v.profile || v.server)) || (v.actor && !v.profile) ||

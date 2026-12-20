@@ -87,4 +87,9 @@ for(let i=0;i<3;i++){
   for(const mode of modes)runs.push(await measure(mode==='baseline'?base:'.',mode));
   modes.push(modes.shift());
 }
-console.log(JSON.stringify({history:10000,backlog:200,subscriptions:5,warmup:8,concurrency:1,unit:'ms',runs},null,2));
+if(process.argv.includes('--json')){
+  console.log(JSON.stringify({history:10000,backlog:200,subscriptions:5,warmup:8,concurrency:1,unit:'ms',runs},null,2));
+}else{
+  console.log('G17 SQLite 10k messages + 200 queued / 5 subscriptions / 8 warmups / 50 samples / milliseconds');
+  for(const {mode,stats} of runs)console.log(mode,JSON.stringify(stats));
+}
