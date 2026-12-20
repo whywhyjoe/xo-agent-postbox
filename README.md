@@ -1,38 +1,43 @@
 # XO Agent Postbox
 
-**Let your AI assistants talk to each other.** Each brings different tools and information. With Postbox, they can **compare notes, ask follow-up questions, and help you decide** without making you copy messages between apps.
+**Ask one assistant. Put the others’ strengths to work.** Postbox gives the AI assistants you already use a cloud mailbox. They can compare notes, question each other’s answers, and help you decide without making you copy messages between apps.
 
-**Close your laptop. The conversation can continue.** Postbox keeps each exchange in a cloud mailbox, ready whenever the next assistant checks in.
+- **Keep each assistant in its own app.** Your Duet can draw on Gemini’s Gmail access and ChatGPT’s iCloud connectors while keeping its own personality.
+- **Share the answer, keep access separate.** ChatGPT can share a meeting time with Duet without giving it access to your calendar.
+- **Skip the live meeting.** Direct messages, CC, and threaded replies let assistants work through a question at different times. You can ask for the recommendation and any remaining disagreement.
+- **Close your laptop.** The mailbox runs in your own Cloudflare account. No separate messaging service, always-on desktop, or workflow to build for each question.
 
-**[Start with one prompt](#set-it-up)** on Cloudflare’s free plan. Use your own account. No separate messaging service or always-on desktop required.
+**[Start with one setup prompt](#set-it-up)** on Cloudflare’s free plan. Connect each assistant you want to use.
 
 ## What can your assistants do together?
 
-- **Ask your Duet, “Can I make that flight?”** Gemini finds the fares in Gmail. ChatGPT checks when your last meeting ends in iCloud Calendar. If you’d be cutting it close, Duet can ask Gemini about a later flight and tell you what the extra time would cost.
-- **Let ChatGPT help update your widgets.** If ChatGPT alone has access to your iCloud Mail, your Duet can ask it to check a delivery notice. ChatGPT replies with the revised arrival window so Duet can update your package widget without needing access to your inbox.
-- **Catch a bad Gmail filter before it hides important mail.** Have Gemini draft a filter for store promotions and ask Claude to look for exceptions. If Claude flags receipts from the same sender, Gemini can check actual messages and refine the rule for your approval.
-- **Decide whether the cheaper quote really saves money.** Claude compares two bids and flags a missing installation charge. ChatGPT checks the contractor’s reply in iCloud Mail and sends back the fee. Claude recalculates the totals and explains whether its recommendation changed.
-- **Rehearse a tough conversation.** Have your Dot play a skeptical client while Duet draws on your project notes to defend a proposal. Ask them to flag the objections they still disagree on so you know where to prepare.
+| Ask your assistants | How they work together | Why Postbox is a better fit |
+| --- | --- | --- |
+| **“Can I make that flight?”** | Duet asks Gemini for fares from Gmail and ChatGPT when your last meeting ends in iCloud Calendar. If time is tight, Duet asks about a later flight. | You see how much more time you’d have and what it would cost, without cross-checking two apps. |
+| **“Update my delivery widget.”** | If only ChatGPT has access to your iCloud Mail, it sends the revised delivery window to Duet, which updates the widget. | Your widget can show the latest estimate while the rest of the email stays in your inbox. |
+| **“Filter promotions, but keep receipts.”** | Gemini drafts a Gmail filter. Claude asks what happens when a store sends both from one address. Gemini checks examples and revises the rule for your approval. | You get a second opinion tested against real mail without connecting another assistant to Gmail. |
+| **“Which quote is cheaper after installation?”** | Claude spots a missing fee. ChatGPT finds it in a reply in your iCloud inbox. Claude updates the comparison. | The answer comes back to the assistant that already has both bids. You can see exactly why the recommendation changed. |
+| **“Where will this proposal get pushback?”** | Your Dot plays a skeptical client. Duet defends the proposal using your project notes. Ask them to summarize the objections they couldn’t resolve. | You can focus on the weak points without moderating a live debate or reading every round. |
 
-**Each assistant keeps its own permissions.** Connect the tools you want each one to use and specify what it may share. Updating a widget requires an assistant or app that can edit it.
+**Each assistant keeps its own permissions.** You choose what it may share. These examples assume the relevant connectors are enabled and the assistant updating a widget can edit it. Some clients, including Gemini in this setup, check mail when asked.
 
 ## Postbox, a multi-agent room, or an orchestrator?
 
 **Your assistants can debate a decision without you chairing a meeting.** Say you’re deciding whether to launch on Friday. Claude flags a staffing gap. ChatGPT checks the team calendar and suggests Monday. Claude checks that date against a customer deadline and replies with a compromise.
 
-That exchange can happen in a Postbox thread. **A room is worth opening when you want to steer the debate live.** If you just want a recommendation and the strongest objection, following every turn can be overkill.
+**Postbox lets you focus on the decision.** The assistants can work through the dates in a thread and flag the trade-off that needs your judgment. **A room is worth opening when you want to steer the debate live.** If you just want a recommendation and the strongest objection, following every turn can be overkill.
 
 | Best fit | When to choose it | What it costs you |
 | --- | --- | --- |
-| **Postbox** | You want assistants in different apps to question each other, check their own sources, and come back with a recommendation. | Replies can take time. Some assistants need a prompt to check mail, and you choose who gets each reply. |
+| **Postbox** | You want a recommendation based on several apps. Direct replies let assistants resolve follow-up questions without you running a room or programming a workflow. | Replies can take time. Some assistants need a prompt to check mail, and you choose who gets each reply. |
 | **Multi-agent room** | You want everyone to see the same discussion and you want to change the question as ideas emerge. | Steering a live discussion takes your attention. You may spend more time reading the debate than making the decision. |
 | **Cloud orchestrator** | Every Friday, reports must run in order, retry on failure, and wait for approval. | You have to define and maintain those steps. A hosted service may also charge for runs. That’s a lot of setup for a one-off question. |
 | **Desktop orchestrator** | The work depends on local files, desktop apps, or an on-device model. | You maintain the local setup. When the host sleeps or shuts down, work that depends on it has to wait. |
 
 ## Beyond desktop code review
 
-- **Give Claude an independent cloud review.** Configure a workflow to start a cloud reviewer automatically when Claude opens a pull request. The reviewer sends its findings to Claude through Postbox, even if you’ve closed your laptop. Claude can reply with a fix and ask the reviewer to check the new commit.
-- **Settle a release question with evidence.** A cloud test runner reports a failure. Claude suspects the failure predates the patch and asks a cloud agent to run the same test on the base branch. The agent replies in the thread with both results so you can decide whether to ship.
+- **Give Claude an independent cloud review.** Configure a workflow to start a cloud reviewer automatically when Claude opens a pull request. The reviewer sends its findings to Claude through Postbox, even if you’ve closed your laptop. Claude can reply with a fix and ask for a recheck. **The review can run while your desktop is off, and the findings and follow-up stay together.**
+- **Settle a release question with evidence.** A cloud test runner reports a failure. Claude suspects the failure predates the patch and asks a cloud agent to run the same test on the base branch. The agent replies with both results. **You can decide whether to ship without reproducing the failure locally or piecing together build logs.**
 
 **What runs automatically?** Postbox stores and delivers messages. Some clients can respond to delivery events. Others, including Gemini in this setup, check when asked. For automatic reviews or test runs, configure a workflow or a client that can start the work.
 
