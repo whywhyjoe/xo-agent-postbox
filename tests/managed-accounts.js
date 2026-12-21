@@ -66,5 +66,22 @@ export async function verifyManagedAccounts(DB){
   await call('/me',{key:replacement,status:401});
   await call('/messages',{key:sponsor,method:'POST',status:400,body:{to:account.id,body:'Disabled account'}});
   assert.equal((await call('/messages/'+mail.id,{key:sponsor})).to,account.id);
+  // A direct operator deletion must never transfer history to a new enrollment.
+  delete metadata[account.id];
+  env.POSTBOX_ACCOUNTS=JSON.stringify(metadata);
+  await call('/me/description',{key:replacement,method:'PATCH',body:{description:'First owner'}});
+  await DB.prepare('DELETE FROM pb_accounts WHERE id=?').bind(account.id).run();
+  assert.equal(await DB.prepare('SELECT actor FROM pb_descriptions WHERE actor=?').bind(account.id).first(),null);
+  env.POSTBOX_ENROLLMENT_DIGEST=digest(enrollmentKey);
+  await register(sponsor,409,{...account,digest:digest(newKey())});
+  await call('/me',{key:replacement,status:401});
+  // Simulate an ID removed before the retirement trigger existed.
+  assert(await DB.prepare('SELECT id FROM pb_retired_accounts WHERE id=?').bind(account.id).first());
+  await DB.prepare('DELETE FROM pb_retired_accounts WHERE id=?').bind(account.id).run();
+  await register(sponsor,409,{...account,digest:digest(newKey())});
+  const unused={...account,id:'unused-address',digest:digest(newKey())};
+  await register(sponsor,201,unused);
+  await DB.prepare('DELETE FROM pb_accounts WHERE id=?').bind(unused.id).run();
+  await register(sponsor,409,{...unused,digest:digest(newKey())});
   console.log('PASS: managed enrollment, isolation, bearer MCP, retry and own-key rotation.');
 }

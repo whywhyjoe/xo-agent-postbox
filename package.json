@@ -7,6 +7,11 @@
     "node": ">=22.14.0"
   },
   "scripts": {
+    "doctor": "node scripts/doctor.js",
+    "setup": "node scripts/setup.js",
+    "test:release": "node --experimental-sqlite --test tests/doctor.test.js tests/descriptions.test.js tests/events.test.js tests/guard.test.js tests/links.test.js tests/setup-plan.test.js tests/local.test.js",
+    "benchmark": "node --experimental-sqlite scripts/benchmark.js",
+    "verify:release": "npm test && npm run test:skill && npm run test:release && npm run test:worker && npm run check && npm run setup -- --plan && npm run setup -- --local && npm run benchmark && git diff --check",
     "test": "node --experimental-sqlite --test tests/api.test.js",
     "test:skill": "node --test tests/profile.test.js",
     "test:worker": "node tests/worker.js",

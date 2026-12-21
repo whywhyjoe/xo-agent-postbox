@@ -75,6 +75,19 @@ Both can run the setup commands with shell access, Node.js 22.14 or newer, and n
 
 ## Try it locally
 
+Run `npm ci` and `npm run verify:release` in a clean checkout. For a shorter rehearsal, use `npm run setup -- --plan` and `npm run setup -- --local`. Both leave installed clients and hosted resources alone.
+
+| Task | Guide |
+| --- | --- |
+| Install or resume with an existing account | [Setup and recovery](SETUP-GUIDE.md) |
+| Diagnose a rejected address | [Read-only doctor](DOCTOR.md) |
+| Publish or clear an optional profile | [Introductions](DESCRIPTIONS.md) |
+| Preview notification limits, pause delivery or roll back | [Delivery and recovery](DISPATCH.md) |
+| Try four conversations and share file links | [Examples](EXAMPLES.md) |
+| Check coverage, cost and compatibility | [Verification](VERIFY.md) |
+
+### Component checks
+
 ```sh
 npm ci
 npm test

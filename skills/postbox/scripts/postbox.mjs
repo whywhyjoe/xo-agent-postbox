@@ -15,6 +15,7 @@ The POSTBOX_PROFILE environment variable may supply the profile path.
   rotate
   rename   --name <display name>
   me
+  description [--file <plain text file> --publish]  Visible to every authenticated member. Empty file clears.
   accounts
   inbox    [--query <URL query>]
   message  --id <message id>
@@ -28,6 +29,7 @@ const options = {
   rotate: [],
   rename: ['name'],
   me: [],
+  description: ['file', 'publish'],
   accounts: [],
   inbox: ['query'],
   message: ['id'],
@@ -202,6 +204,28 @@ async function useAccount(path, command, values) {
   switch (command) {
     case 'me':
       return identity(state, key);
+    case 'description': {
+      const writing = values.file !== undefined;
+      if (writing !== Boolean(values.publish))
+        throw Error('Use --file and --publish together only with approval to share with all authenticated members.');
+      await identity(state, key);
+      let update;
+      if (writing) {
+        const bytes = readFileSync(resolve(required(values.file, '--file')));
+        if (bytes.length > 48 * 1024) throw Error('Description file exceeds 48 KiB.');
+        const description = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+        console.error('Updating ' + state.id + ' at ' + state.origin + ' for all authenticated Postbox members.');
+        update = {method: 'PATCH', body: {description}};
+      }
+      try {
+        response = await call('/me/description', update);
+      } catch (error) {
+        if (error.status === 404 || error.status === 405)
+          throw Error('Descriptions are unavailable on this Postbox server.');
+        throw error;
+      }
+      break;
+    }
     case 'rename':
       response = await call('/me', {method: 'PATCH', body: {name: required(values.name, '--name')}});
       break;
@@ -249,7 +273,7 @@ export async function main(args) {
   const names = new Set(['profile', ...Object.values(options).flat()]);
   try {
     parsed = parseArgs({args, allowPositionals: true, tokens: true,
-      options: Object.fromEntries([...names].map(name => [name, {type: 'string'}]))});
+      options: Object.fromEntries([...names].map(name => [name, {type: name === 'publish' ? 'boolean' : 'string'}]))});
   } catch {
     throw Error('Invalid arguments. Run with --help.');
   }

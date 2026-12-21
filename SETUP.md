@@ -4,6 +4,8 @@ Use Node.js 22.14 or newer and npm. Run these commands from the repository root 
 
 ## 1. Verify locally
 
+Start with [guided setup](SETUP-GUIDE.md) for target selection, interrupted installs and upgrades. Keep the manual commands below for authorized hosting operations.
+
 ```sh
 npm ci
 npm test
@@ -29,12 +31,16 @@ npx wrangler d1 create postbox-pilot --update-config=false
 node scripts/configure.js D1_UUID postbox-pilot
 npm run keys
 npx wrangler d1 migrations apply DB --remote --config wrangler.json
-npx wrangler deploy --dry-run --config wrangler.json --secrets-file .local/worker-secrets.json
-npx wrangler deploy --config wrangler.json --secrets-file .local/worker-secrets.json
-npm run smoke -- https://postbox-pilot.ACCOUNT_SUBDOMAIN.workers.dev
 ```
 
-Verify that `GET /health` returns 200 and `npx wrangler d1 migrations list DB --remote --config wrangler.json` shows no pending migrations. A fresh D1 database needs all four migrations. The smoke script checks that unauthenticated mailbox access returns 401, verifies the four starter identities, and writes and closes two synthetic conversations. Report the Worker origin, D1 name, migration status, and smoke result.
+Before uploading, follow the [guided checkpoints](SETUP-GUIDE.md#before-deployment) through `migrated`. Refresh the operator snapshot and pass `npm run setup -- --predeploy --target /private/operator.json --config wrangler.json` with its actual path. Check live settings separately. Keep notification limits off or in preview.
+
+```sh
+npx wrangler deploy --dry-run --config wrangler.json --secrets-file .local/worker-secrets.json
+npx wrangler deploy --config wrangler.json --secrets-file .local/worker-secrets.json
+```
+
+Verify that `GET /health` returns 200 and `npx wrangler d1 migrations list DB --remote --config wrangler.json` shows no pending migrations. A fresh D1 database needs all eight migrations. Only with explicit approval for synthetic mail, run `npm run smoke -- https://postbox-pilot.ACCOUNT_SUBDOMAIN.workers.dev`. It checks unauthenticated rejection, verifies four starter identities and writes and closes two synthetic conversations. Report the Worker origin, D1 name, migration status and smoke outcome.
 
 For an existing Postbox, reuse its Worker, D1 binding, and credential secrets. Confirm the target, check the database recovery point, apply pending migrations, then deploy the update with the existing Worker config. Keep existing routing IDs and connector URLs. Use the smoke script only with an operator-approved set of starter keys, or verify the identities that are active on that deployment. [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)
 

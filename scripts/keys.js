@@ -1,5 +1,6 @@
 import {randomBytes,randomInt,createHash} from 'node:crypto';
-import {mkdirSync,writeFileSync,existsSync,readFileSync,mkdtempSync} from 'node:fs';
+import {writeFileSync,existsSync,readFileSync,mkdtempSync} from 'node:fs';
+import {initialKeys} from './initial-keys.js';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {defaults,registry,accountId,resolveAccount} from '../src/accounts.js';
@@ -56,10 +57,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     await withProfileLock(file,()=>save(file,{POSTBOX_GOOGLE_CLIENT_SECRET:randomBytes(32).toString('hex')}));
     console.log('Wrote a private Google OAuth client secret file.');
   }else if(!command){
-    mkdirSync('.local',{recursive:true,mode:0o700});
-    if(['.local/clients.json','.local/worker-secrets.json'].some(existsSync))throw Error('Existing files detected. Refusing to rotate or overwrite keys.');
-    const {keys,secrets}=generate();
-    save('.local/clients.json',keys);save('.local/worker-secrets.json',secrets);
+    await initialKeys(generate);
     console.log('Generated starter credentials. Only digests go to the Worker. Keep .local private.');
   }else{
     const opts={};

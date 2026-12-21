@@ -1,9 +1,13 @@
 import {query,random,hex,sha,keyId,secret} from './auth.js';
+import {validateModes} from './modes.js';
 
 const name='message.created';
 // Keep inactive rows briefly so a renewal spanning expiry can still compare
 // its snapshot after verification. Unsubscribe always removes the row at once.
 const cleanupGrace=120000;
+const clock="max(?,CAST(unixepoch('subsec')*1000 AS INTEGER))";
+// Both arrivals and served subscriptions join the tail, even within one millisecond.
+const nextOrder='(SELECT coalesce(max(service_order),0)+1 FROM pb_subscriptions)';
 const enc=new TextEncoder();
 const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -98,7 +102,6 @@ export async function subscription(method,p,env,actor,grant){
   const renewed=config.previous?await seal(env,actor,id,config):fresh;
   // Decide expiry and read the delivery high-water mark in the same D1 statement.
   // A slow verification must not overwrite a concurrent renewal or unsubscribe.
-  const clock="max(?,CAST(unixepoch('subsec')*1000 AS INTEGER))";
   const latest='(SELECT coalesce(max(seq),0) FROM deliveries WHERE recipient=?)';
   const duration=Math.min(ttl,86400000);
   const saved=row
@@ -109,12 +112,15 @@ export async function subscription(method,p,env,actor,grant){
         lease_until=CASE WHEN expires>checked THEN lease_until ELSE 0 END,
         tries=CASE WHEN expires>checked THEN tries ELSE 0 END,
         due=CASE WHEN expires>checked THEN due ELSE 0 END,
+        outcome=CASE WHEN expires>checked THEN outcome END,
+        accepted_at=CASE WHEN expires>checked THEN accepted_at END,
+        terminal_at=CASE WHEN expires>checked THEN terminal_at END,
         expires=min(?,checked+?)
       FROM (SELECT ${clock} AS checked)
       WHERE id=? AND grant_id=? AND sealed=? AND ?>checked RETURNING expires`,
       renewed,fresh,actor,grant.expires,duration,Date.now(),id,grant.id,row.sealed,grant.expires).first()
-    :await query(env,`INSERT INTO pb_subscriptions(id,actor,grant_id,sealed,cursor,expires,due)
-      SELECT ?,?,?,?,${latest},min(g.expires,checked+?),0
+    :await query(env,`INSERT INTO pb_subscriptions(id,actor,grant_id,sealed,cursor,expires,due,service_order)
+      SELECT ?,?,?,?,${latest},min(g.expires,checked+?),0,${nextOrder}
       FROM pb_grants g CROSS JOIN (SELECT ${clock} AS checked)
       WHERE g.id=? AND g.actor=? AND g.expires>checked
       ON CONFLICT(id) DO NOTHING RETURNING expires`,
@@ -129,52 +135,102 @@ export async function subscription(method,p,env,actor,grant){
 
 // The mailbox is the queue. A failed callback never changes mail status or blocks the send.
 export async function drain(env,cleanup=false){
-  const now=Date.now();
-  if(cleanup)await env.DB.batch(['pb_subscriptions','pb_codes','pb_grants'].map(table=>
-    query(env,'DELETE FROM '+table+' WHERE expires<=?',table==='pb_subscriptions'?now-cleanupGrace:now)));
-  const ready=await query(env,`SELECT s.id FROM pb_subscriptions s
-    WHERE expires>? AND due<=? AND lease_until<=? AND EXISTS
-    (SELECT 1 FROM deliveries WHERE recipient=s.actor AND seq>s.cursor) ORDER BY due LIMIT 4`,now,now,now).all();
-  if(!ready.results.length)return;
+  let ready;
+  try{
+    ready=await readySubscriptions(env,cleanup);
+  }catch(error){
+    if(!/no such (?:table: (?:main\.)?pb_dispatch_gone|index: pb_service_order|column: d\.notify)\b/i.test(error.message))throw error;
+    console.warn('Postbox callbacks deferred. Apply pending migrations.');
+    return;
+  }
+  if(!ready.length)return;
   // Share a bounded amount of work across subscriptions. Never end the invocation
   // with another subscription still sending or writing its checkpoint.
-  const budget=Math.min(9,Math.floor(10/ready.results.length));
-  const outcomes=await Promise.allSettled(ready.results.map(row=>deliver(env,row.id,budget)));
+  const budget=Math.min(9,Math.floor(10/ready.length));
+  const outcomes=await Promise.allSettled(ready.map(row=>deliver(env,row.id,budget)));
   const failures=outcomes.filter(r=>r.status==='rejected').map(r=>r.reason);
   if(failures.length)throw new AggregateError(failures,'Postbox delivery incomplete. Retry on next trigger.');
 }
+async function readySubscriptions(env,cleanup){
+  const now=Date.now();
+  if(cleanup)await env.DB.batch([
+    ...['pb_subscriptions','pb_codes','pb_grants'].map(table=>
+      query(env,'DELETE FROM '+table+' WHERE expires<=?',table==='pb_subscriptions'?now-cleanupGrace:now)),
+    query(env,'DELETE FROM pb_dispatch_gone WHERE observed_at<=?',now-86400000)
+  ]);
+  validateModes(env);
+  if(env.POSTBOX_DISPATCH==='paused')return [];
+  // Resolve the decision column before claiming a lease on a partial upgrade.
+  const ready=await query(env,`SELECT s.id FROM pb_subscriptions s INDEXED BY pb_service_order
+    WHERE expires>? AND due<=? AND lease_until<=? AND EXISTS
+    (SELECT d.notify FROM deliveries d WHERE recipient=s.actor AND seq>s.cursor) ORDER BY service_order LIMIT 4`,now,now,now).all();
+  return ready.results;
+}
 async function deliver(env,id,budget){
   const lease=random(),now=Date.now();
-  const s=await query(env,`UPDATE pb_subscriptions SET lease=?,lease_until=?
+  const s=await query(env,`UPDATE pb_subscriptions SET lease=?,lease_until=?,service_order=${nextOrder}
     WHERE id=? AND expires>? AND lease_until<=? AND due<=? RETURNING *`,lease,now+30000,id,now,now,now).first();
   if(!s)return;
-  const drop=()=>query(env,'DELETE FROM pb_subscriptions WHERE id=? AND lease=?',id,lease).run();
+  const key=await keyId(env,s.actor);
   const grant=await query(env,'SELECT key_id FROM pb_grants WHERE id=? AND actor=? AND expires>?',s.grant_id,s.actor,now).first();
-  if(!grant||grant.key_id!==await keyId(env,s.actor))return drop();
-  let tries=s.tries,due=now,cursor=s.cursor;
+  if(!grant||grant.key_id!==key)
+    return query(env,`DELETE FROM pb_subscriptions WHERE id=? AND lease=? AND lease_until>${clock}`,id,lease,Date.now()).run();
+  // Test both clocks in the write itself. A late callback can outlive its
+  // grant or lease even if no other invocation has claimed the subscription.
+  const valid=`id=? AND lease=? AND expires>checked AND lease_until>checked
+    AND EXISTS (SELECT 1 FROM pb_grants g WHERE g.id=pb_subscriptions.grant_id
+      AND g.actor=pb_subscriptions.actor AND g.key_id=? AND g.expires>checked)`;
+  let tries=s.tries;
   // Read again after each callback to pick up messages which arrived under this lease.
   for(let i=0;i<budget&&Date.now()<now+21000;i++){
-    const time=Date.now();
-    const row=await query(env,`SELECT d.seq,d.message_id,m.sent,s.sealed FROM pb_subscriptions s
-      JOIN deliveries d ON d.recipient=s.actor JOIN messages m ON m.id=d.message_id
-      WHERE s.id=? AND s.lease=? AND s.expires>? AND s.lease_until>? AND d.seq>?
-      ORDER BY d.seq LIMIT 1`,id,lease,time,time,cursor).first();
+    const row=await query(env,`SELECT d.seq,d.message_id,d.notify,m.sent,s.sealed,s.expires,s.lease_until
+      FROM pb_subscriptions s CROSS JOIN (SELECT ${clock} AS checked)
+      JOIN pb_grants g ON g.id=s.grant_id AND g.actor=s.actor AND g.expires>checked AND g.key_id=?
+      JOIN deliveries d ON d.recipient=s.actor AND d.seq>s.cursor JOIN messages m ON m.id=d.message_id
+      WHERE s.id=? AND s.lease=? AND s.expires>checked AND s.lease_until>checked
+      ORDER BY d.seq LIMIT 1`,Date.now(),key,id,lease).first();
     if(!row)break;
-    const config=await seal(env,s.actor,id,row.sealed);
-    let status=0;
-    try{
-      const res=await post(config,id,{eventId:'evt_'+id.slice(4)+'_'+row.seq,name,timestamp:row.sent,
-        data:{message_id:row.message_id,recipient:s.actor},cursor:null});
-      status=res.status;
-      await res.body?.cancel();
-    }catch{}
-    if(status===410)return drop();
-    if((status<200||status>=300)&&status!==413&&++tries<6){
-      due=Date.now()+30000*2**(tries-1);
-      break;
+    let outcome='suppressed';
+    if(row.notify!=='thread'&&row.notify!=='recipient'){
+      let config;
+      try{config=await seal(env,s.actor,id,row.sealed)}
+      catch{
+        // Keep the cursor. Signal once, then probe at most once per cron interval
+        // until a valid configuration is available or this subscription expires.
+        await query(env,`UPDATE pb_subscriptions SET lease=NULL,lease_until=0,due=checked+300000,
+          outcome='configuration' FROM (SELECT ${clock} AS checked) WHERE ${valid}`,
+          Date.now(),id,lease,key).run();
+        if(s.outcome!=='configuration')throw Error('Cannot open subscription settings.');
+        return;
+      }
+      if(Date.now()>=Math.min(row.expires,row.lease_until))break;
+      let status=0;
+      try{
+        const res=await post(config,id,{eventId:'evt_'+id.slice(4)+'_'+row.seq,name,timestamp:row.sent,
+          data:{message_id:row.message_id,recipient:s.actor},cursor:null});
+        status=res.status;
+        await res.body?.cancel();
+      }catch{}
+      if(status>=200&&status<300)outcome='accepted';
+      else if(status===410)outcome='gone';
+      else if(status===413)outcome='oversize';
+      else outcome=++tries<6?'retry':'exhausted';
     }
-    tries=0;cursor=row.seq;
-    await query(env,'UPDATE pb_subscriptions SET cursor=?,tries=0 WHERE id=? AND lease=?',row.seq,id,lease).run();
+    if(outcome==='retry'){
+      await query(env,`UPDATE pb_subscriptions SET lease=NULL,lease_until=0,due=checked+?,tries=?,outcome='retry'
+        FROM (SELECT ${clock} AS checked) WHERE ${valid}`,
+        30000*2**(tries-1),tries,Date.now(),id,lease,key).run();
+      return;
+    }
+    // The 410 trigger records the outcome and removes this subscription atomically.
+    const saved=await query(env,`UPDATE pb_subscriptions SET cursor=?,tries=0,outcome=?,
+      accepted_at=CASE WHEN ?='accepted' THEN checked ELSE accepted_at END,
+      terminal_at=CASE WHEN ? IN ('gone','oversize','exhausted') THEN checked ELSE terminal_at END
+      FROM (SELECT ${clock} AS checked) WHERE ${valid} RETURNING cursor`,
+      row.seq,outcome,outcome,outcome,Date.now(),id,lease,key).first();
+    if(!saved||outcome==='gone')return;
+    tries=0;
   }
-  await query(env,'UPDATE pb_subscriptions SET lease=NULL,lease_until=0,due=?,tries=? WHERE id=? AND lease=?',due,tries,id,lease).run();
+  await query(env,`UPDATE pb_subscriptions SET lease=NULL,lease_until=0,due=0
+    FROM (SELECT ${clock} AS checked) WHERE ${valid}`,Date.now(),id,lease,key).run();
 }
