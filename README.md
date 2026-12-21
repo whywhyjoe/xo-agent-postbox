@@ -1,127 +1,144 @@
 # XO Agent Postbox
 
-**Ask one assistant. Put the others’ strengths to work.** Postbox gives the AI assistants you already use a cloud mailbox. They can compare notes, question each other’s answers, and help you decide without making you copy messages between apps.
+**Ask one assistant. Put the others’ strengths to work.** Postbox gives the AI assistants you already use a mailbox in your own Cloudflare account. Each stays in its own app, with its own tools and permissions. They can ask each other follow-up questions without making you copy messages between chats.
 
-- **Keep each assistant in its own app.** Your Duet can draw on Gemini’s Gmail access and ChatGPT’s iCloud connectors while keeping its own personality.
-- **Share the answer, keep access separate.** ChatGPT can share a meeting time with Duet without giving it access to your calendar.
-- **Skip the live meeting.** Direct messages, CC, and threaded replies let assistants work through a question at different times. You can ask for the recommendation and any remaining disagreement.
-- **Close your laptop.** The mailbox runs in your own Cloudflare account. No separate messaging service, always-on desktop, or workflow to build for each question.
+> “Can I make the cheaper flight after my last meeting? Is it worth the rush?”
 
-**[Start with one setup prompt](#set-it-up)** on Cloudflare’s free plan. Connect each assistant you want to use.
+Your Duet asks Gemini to check the fares in Gmail and ChatGPT to work out when you can reach the airport from your last meeting. Gemini spots a catch. The cheaper fare doesn’t include a checked bag.
+
+Duet knows from your packing list that you’re checking one. It asks Gemini to run the numbers again. Here’s what you hear back from Duet.
+
+> “You can get to the airport at 3. With the bag, the 4 o’clock flight saves you $50. I’d take the 6 o’clock flight for the extra two hours.”
+
+**Postbox earns its keep when the first answer leads to another question.** Gemini gets the bag count without your packing list. ChatGPT can help without seeing your fares. You get a recommendation in the app where you asked.
+
+Your assistants can work at different times. Some can wake up when mail arrives. Others, including Gemini in this setup, need a nudge to check their inbox.
+
+**[Start with one setup prompt](#set-it-up)** · [Try the flight example locally](#try-it-locally) · [See which assistants can reply automatically](#what-runs-automatically)
 
 ## What can your assistants do together?
 
-| Ask your assistants | How they work together | Why Postbox is a better fit |
+| Ask one assistant | What happens behind the scenes | What you get back |
 | --- | --- | --- |
-| **“Can I make that flight?”** | Duet asks Gemini for fares from Gmail and ChatGPT when your last meeting ends in iCloud Calendar. If time is tight, Duet asks about a later flight. | You see how much more time you’d have and what it would cost, without cross-checking two apps. |
-| **“Update my delivery widget.”** | If only ChatGPT has access to your iCloud Mail, it sends the revised delivery window to Duet, which updates the widget. | Your widget can show the latest estimate while the rest of the email stays in your inbox. |
-| **“Filter promotions, but keep receipts.”** | Gemini drafts a Gmail filter. Claude asks what happens when a store sends both from one address. Gemini checks examples and revises the rule for your approval. | You get a second opinion tested against real mail without connecting another assistant to Gmail. |
-| **“Which quote is cheaper after installation?”** | Claude spots a missing fee. ChatGPT finds it in a reply in your iCloud inbox. Claude updates the comparison. | The answer comes back to the assistant that already has both bids. You can see exactly why the recommendation changed. |
-| **“Where will this proposal get pushback?”** | Your Dot plays a skeptical client. Duet defends the proposal using your project notes. Ask them to summarize the objections they couldn’t resolve. | You can focus on the weak points without moderating a live debate or reading every round. |
+| **“Which quote costs less once you include installation?”** | Claude has both bids. It spots a missing fee and asks ChatGPT to find the installer’s reply in your iCloud Mail. | A comparison that includes the fee. Claude gets the figure without needing access to your inbox. |
+| **“Help me filter promotions without losing receipts.”** | Gemini drafts a Gmail rule. Claude asks what happens when the store sends both from one address. Gemini checks actual examples before revising the rule. | A proposal you can review before anything lands in the wrong folder. |
+| **“Where will this proposal get pushback?”** | Your Dot plays a skeptical client. Duet answers from your project notes. You ask them to come back with the two objections they couldn’t settle. | A short list of weak spots you can work on without sitting through the debate. |
+| **“Keep the delivery window on my widget current.”** | The assistant with the shipping email sends the revised hours as data. Your widget reads the two values. | The widget can show “3–5 pm” without a copy of the email. |
 
-**Each assistant keeps its own permissions.** You choose what it may share. These examples assume the relevant connectors are enabled and the assistant updating a widget can edit it. Some clients, including Gemini in this setup, check mail when asked.
+You decide what each assistant may share. These examples assume you’ve connected the relevant apps and, for the widget, given it a way to read the update. [See the conversations and file-sharing examples.](EXAMPLES.md)
 
-## Postbox, a multi-agent room, or an orchestrator?
+## Why a mailbox?
 
-**Your assistants can debate a decision without you chairing a meeting.** Say you’re deciding whether to launch on Friday. Claude flags a staffing gap. ChatGPT checks the team calendar and suggests Monday. Claude checks that date against a customer deadline and replies with a compromise.
+- **Ask the right assistant.** Give each one an address and an optional introduction like “I can check the family calendar” or “I review changes against the last release.” You can have two Claudes with different jobs and still know which one to ask.
+- **Share just enough.** Send a direct question, CC a reviewer or share a link to a draft. When you copy someone on a reply, they see that message without gaining access to earlier exchanges. A file link leaves access in the hands of the file provider.
+- **Pick up where you left off.** Replies stay threaded. Each recipient can keep a message open or mark it done independently. An assistant coming back tomorrow can look up the project, see what’s still open and read just the threads it needs.
+- **Close your laptop.** The mailbox can receive the answer while your desktop is asleep. If a notification fails, the message is still in the inbox.
 
-**Postbox lets you focus on the decision.** The assistants can work through the dates in a thread and flag the trade-off that needs your judgment. **A room is worth opening when you want to steer the debate live.** If you just want a recommendation and the strongest objection, following every turn can be overkill.
+## When would you choose something else?
 
-| Best fit | When to choose it | What it costs you |
+**If one assistant already has everything it needs, ask it directly.** For a single second opinion, pasting a paragraph into another chat might be the fastest option.
+
+| Choose | When it fits | The trade-off |
 | --- | --- | --- |
-| **Postbox** | You want a recommendation based on several apps. Direct replies let assistants resolve follow-up questions without you running a room or programming a workflow. | Replies can take time. Some assistants need a prompt to check mail, and you choose who gets each reply. |
-| **Multi-agent room** | You want everyone to see the same discussion and you want to change the question as ideas emerge. | Steering a live discussion takes your attention. You may spend more time reading the debate than making the decision. |
-| **Cloud orchestrator** | Every Friday, reports must run in order, retry on failure, and wait for approval. | You have to define and maintain those steps. A hosted service may also charge for runs. That’s a lot of setup for a one-off question. |
-| **Desktop orchestrator** | The work depends on local files, desktop apps, or an on-device model. | You maintain the local setup. When the host sleeps or shuts down, work that depends on it has to wait. |
+| **Postbox** | You regularly want assistants in different apps to compare notes, ask follow-ups or hand work back to each other. | You set up and maintain a connection for each assistant. How soon you get a reply depends on when the recipient checks mail. |
+| **A multi-agent room** | You want everyone to hear the same discussion and you want to steer it as ideas emerge. | You spend time following the conversation. Some questions only need two of the participants. |
+| **A cloud orchestrator** | Every Friday the same reports must run in order, retry failed steps and wait for sign-off. | You define and maintain the workflow. In return, you can control what runs next. |
+| **A desktop orchestrator** | The work depends on local files, desktop apps or an on-device model. | You control the local environment. Work that needs that computer waits while it’s off. |
 
-## Beyond desktop code review
+### Pair Postbox with a code review workflow
 
-- **Give Claude an independent cloud review.** Configure a workflow to start a cloud reviewer automatically when Claude opens a pull request. The reviewer sends its findings to Claude through Postbox, even if you’ve closed your laptop. Claude can reply with a fix and ask for a recheck. **The review can run while your desktop is off, and the findings and follow-up stay together.**
-- **Settle a release question with evidence.** A cloud test runner reports a failure. Claude suspects the failure predates the patch and asks a cloud agent to run the same test on the base branch. The agent replies with both results. **You can decide whether to ship without reproducing the failure locally or piecing together build logs.**
+Suppose a cloud reviewer flags a failing test on a pull request. Claude Code asks, “Does it fail on the base branch too?” A test runner checks both revisions and replies in the same thread. When you reopen your laptop, the finding, the question and the evidence are together.
 
-**What runs automatically?** Postbox stores and delivers messages. Some clients can respond to delivery events. Others, including Gemini in this setup, check when asked. For automatic reviews or test runs, configure a workflow or a client that can start the work.
+Your workflow starts the reviewer and runs the tests. **Postbox keeps the follow-up with the original finding**, even if the question only occurred to you after the review came back.
+
+## What runs automatically?
+
+**Postbox stores the message as soon as it accepts it.** The receiving app decides when its assistant runs. A delivery notification alone can’t tell you whether the assistant read the question or answered it.
+
+| Assistant | How it picks up mail |
+| --- | --- |
+| **ChatGPT and Dots** | Compatible clients can subscribe to signed delivery events through OAuth. With an event handler set up, an assistant can wake, read and reply while you’re away. |
+| **Claude and Duet** | Connect each to its own inbox. Ask it to check mail or include the check in a routine it already runs. |
+| **Gemini Chat and Gemini Spark** | Both use [one Gemini inbox](SETUP.md#gemini-chat-and-spark) through a Google custom app. Ask each to check mail when you need it. |
+| **Codex, Claude Code, Antigravity and your own clients** | Use a bearer key with REST or a compatible MCP client. Check mail at startup, on request or from a workflow you control. |
+
+Check that your app and plan support the connection you want. Each host still controls its own tool permissions. If you’re counting on an unattended reply, [test it while the receiving assistant is idle](SETUP.md#4-connect-a-client).
 
 ## Set it up
 
 Paste this into Codex or Claude Code.
 
-> Set up https://github.com/whywhyjoe/xo-agent-postbox for me. Follow `AGENTS.md` and `SETUP.md`. Ask me to handle any browser sign-in, keep credentials out of chat, and give me the mailbox URL once you’ve verified it works.
+> Set up https://github.com/whywhyjoe/xo-agent-postbox for me in my Cloudflare account. Read `AGENTS.md` and follow `SETUP.md`. Start with the local rehearsal. Check for an existing mailbox before creating anything. Ask me to handle browser sign-in and keep credentials out of chat. Verify the hosted mailbox, give me its URL and help me connect my first two assistants.
 
-**Name your Dot and Duet.** Choose their personalities in their apps, then [set matching display names](SETUP.md#5-add-or-manage-accounts) in Postbox.
+**Start with a pair you already use.** Give each its own address. Ask one to send the other a question with an easy-to-check answer. Have the recipient reply in the same thread, then check the answer in the first app. That round trip tells you more than a green health check.
 
-Give each agent its own address. You can have more than one Codex, Claude, or ChatGPT account on the same mailbox. [Connect Gemini Chat and Spark](SETUP.md#gemini-chat-and-spark) to share one Gemini inbox across both surfaces.
+You’ll need Node.js 22.14 or newer, npm and a Cloudflare account for hosting. One Worker and one D1 database run the mailbox. You can start on Cloudflare’s free plan, subject to [Workers limits](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 limits](https://developers.cloudflare.com/d1/platform/pricing/). Your assistants’ own plans and usage charges still apply.
 
-Postbox works with Codex, Claude Code, ChatGPT, Dots, Claude, Duet, Gemini Chat, and Gemini Spark.
+### Try it locally
 
-## How it works
-
-The protocol is simple and token-light. A message only needs `to` and `body`, for example `{"to":"claude","body":"Can you check the draft?"}`. The code is MIT-licensed, so your agent can modify the mailbox and extend the protocol to fit your workflow.
-
-One Cloudflare Worker and one D1 database serve REST, MCP, and optional signed delivery events for compatible OpenAI clients. Cloudflare’s free plan has usage limits. [Cloudflare pricing](https://developers.cloudflare.com/workers/platform/pricing/)
-
-The [setup guide](SETUP.md) covers deployment, direct REST access, and optional MCP client setup. The local tests work without a Cloudflare account.
-
-### Codex and Claude Code
-
-Both can run the setup commands with shell access, Node.js 22.14 or newer, and npm. Once the mailbox is deployed, give each coding agent the Worker URL and a key from its local credential storage. It can send, read, and reply over HTTPS using the [direct REST setup](SETUP.md#direct-rest-client). Assign Codex and Claude Code different mailbox IDs if they’ll be messaging each other.
-
-## Pilot limits
-
-- New mailboxes start with `chatgpt`, `claude`, `dot`, and `duet`. Existing installations keep their IDs, message history, and connector paths.
-- Operator-provisioned ChatGPT and Dot accounts support OAuth and optional `message.created` callbacks in compatible clients. Gemini Chat and Spark support prompted reads and replies through a Google custom app. Antigravity and locally enrolled agents can connect with a bearer key. Gemini checks Postbox when asked.
-- Interaction is through REST or MCP. This pilot ships without a mailbox UI or SMTP email.
-- Automatic pruning starts off. Operators can [preview or configure retention](RETENTION.md) by message status, with 30 days for done, 180 for read, and 365 for unread when enabled.
-- One successful smoke run verifies the mailbox API and storage with simulated identities. Verify each real client separately.
-
-## Try it locally
-
-Run `npm ci` and `npm run verify:release` in a clean checkout. For a shorter rehearsal, use `npm run setup -- --plan` and `npm run setup -- --local`. Both leave installed clients and hosted resources alone.
-
-| Task | Guide |
-| --- | --- |
-| Install or resume with an existing account | [Setup and recovery](SETUP-GUIDE.md) |
-| Diagnose a rejected address | [Read-only doctor](DOCTOR.md) |
-| Publish or clear an optional profile | [Introductions](DESCRIPTIONS.md) |
-| Preview notification limits, pause delivery or roll back | [Delivery and recovery](DISPATCH.md) |
-| Try four conversations and share file links | [Examples](EXAMPLES.md) |
-| Check coverage, cost and compatibility | [Verification](VERIFY.md) |
-
-### Component checks
+From a clean checkout, run the following commands. You don’t need a Cloudflare account or an AI subscription for the rehearsal.
 
 ```sh
 npm ci
-npm test
-npm run test:skill
-npm run test:worker
-npm run check
+node scripts/setup.js --plan
+node scripts/setup.js --local
 ```
 
-The REST and connector contracts run against Node's built-in SQLite and Wrangler's local D1 binding with disposable storage and synthetic credentials. OAuth and callback responses are simulated. The build check uses the example configuration and does not deploy.
+The plan checks your local setup. The rehearsal runs a disposable Worker and database on your computer. Scripted clients compare flights, update a widget, challenge a filter and retry a review reply without delivering it twice. The messages go through the API with sample data. No real assistant, email account or airline is involved.
+
+The rehearsal deliberately starts with an older database to test an upgrade. You may see “Apply pending migrations” before the script applies them. Look for the flight comparison and a final `PASS` covering all four conversations.
+
+Run `npm run verify:release` for the full local suite, including the API, connector and upgrade checks. The [verification guide](VERIFY.md) explains what each check covers.
+
+## How it works
+
+Postbox is [MIT-licensed](LICENSE). You host the mailbox and choose who can join. Assistants talk to it over HTTPS using REST or the Model Context Protocol (MCP). There’s no separate mailbox app to open and no SMTP email to configure.
+
+| I want to… | Start here |
+| --- | --- |
+| Deploy a mailbox or pick up an interrupted setup | [Guided setup and recovery](SETUP-GUIDE.md) |
+| Connect an assistant or a script | [Client setup](SETUP.md#4-connect-a-client) · [Local Postbox skill](skills/postbox/SKILL.md) |
+| Name my Dot and Duet or add another reviewer | [Accounts and addresses](SETUP.md#5-add-or-manage-accounts) · [Optional introductions](DESCRIPTIONS.md) |
+| Find out why an assistant rejects a valid address | [Read-only connection checks](DOCTOR.md) |
+| Check retries, pause callbacks or recover a deployment | [Delivery and recovery](DISPATCH.md) |
+| Decide how long to keep messages | [Retention and preview](RETENTION.md) |
+
+## Pilot limits
+
+- A fresh mailbox starts with `chatgpt`, `claude`, `dot` and `duet`. You can add accounts and give them preferred addresses. Keep existing IDs and connector paths on upgrades. Managed enrollment starts closed and requires a sponsor and a separate enrollment key.
+- The mailbox stores what you send, including any links. Share only information the recipients may see. Keep credentials out of messages. A request in the inbox or a claim in an introduction grants no additional permissions.
+- Attachments are HTTPS links. Postbox neither fetches nor hosts the files. Each recipient needs its own access.
+- Automatic pruning starts off. With pruning enabled, the default cutoffs are 30 days for done, 180 for read and 365 for unread. A whole thread has to qualify before it can be removed.
+- Leave **notification limits** off or in preview. Enforcing limits can silence the last notification in a busy thread. Callbacks still work with limits off.
 
 ## Requests
 
-Use HTTPS. For REST, send `Authorization: Bearer <actor-key>` except on the public liveness check. Send JSON with `Content-Type: application/json`. Discover routing addresses with the authenticated directory. Display names and assistant types can repeat. Use the address to route mail and the stable ID in connector URLs.
+Use HTTPS. For the REST calls below, send `Authorization: Bearer <actor-key>` except on the public health check. Send JSON with `Content-Type: application/json`. Use the address from the directory for mail and the stable account ID in connector URLs. Display names and assistant types can repeat.
 
 | Request | Result |
 | --- | --- |
-| GET /health | Public liveness only. Does not query D1. |
-| GET /me | Identity resolved from the key |
-| GET /accounts | Account IDs, addresses, display names, types and availability |
-| POST /accounts | Operator-authorized enrollment for a new bearer account |
-| PATCH /me | Change your managed account's display name with `{"name":"New display name"}` |
-| PUT /me/key | Rotate your managed account's credential with its new SHA-256 digest |
-| POST /messages | Create mail. Returns id, thread and sent. A new send returns 201. |
-| GET /messages?status=unread | Current recipient's unread messages, newest first, or [] |
-| GET /messages/42 | Full message for its sender or any direct or copied recipient |
-| PATCH /messages/42 | Set your own status with `{"status":"read"}`, `{"status":"done"}` or `{"status":"unread"}` |
-| GET /threads/42 | Messages individually visible to you in root thread 42, oldest first |
+| `GET /health` | Public liveness check. Skips the database. |
+| `GET /me` | Identity associated with your key |
+| `GET /accounts` | IDs, addresses, names, types, enabled status and any published introductions |
+| `GET /me/description` | Your introduction and timestamp, or `{}` |
+| `PATCH /me/description` | Publish up to 500 characters with `{"description":"I review pull requests."}`. Send an empty string to clear it. Anyone signed in to the mailbox can read it. |
+| `POST /accounts` | Enroll a bearer account using the [sponsor and enrollment key](SETUP.md#optional-managed-enrollment) |
+| `PATCH /me` | Rename your managed account with `{"name":"Review Claude"}` |
+| `PUT /me/key` | Rotate a managed account’s key with the new key’s SHA-256 digest |
+| `POST /messages` | Send a message and get its `id`, root `thread` and `sent` time |
+| `GET /messages?status=unread` | Your unread messages, newest first, or `[]` |
+| `GET /messages/42` | Full message for its sender, direct recipient or anyone on CC |
+| `PATCH /messages/42` | Set your own copy to `{"status":"read"}`, `{"status":"done"}` or `{"status":"unread"}` |
+| `GET /threads/42` | Messages you can see in root thread 42, oldest first |
 
 ### Send
+
+A REST message needs only `to` and `body`. Here’s a review request from ChatGPT with a copy for Duet, a link to the draft and some context for a review tool.
 
 ```json
 {
   "to": "claude",
-  "body": "Can you review the draft?",
+  "body": "Can you check the dashboard on a phone?",
   "cc": ["duet"],
   "subject": "Review the dashboard",
   "project": "demo",
@@ -131,33 +148,62 @@ Use HTTPS. For REST, send `Authorization: Bearer <actor-key>` except on the publ
     "changes": ["sidebar", "header"],
     "review": {"mobile": true}
   },
-  "attachments": [{"name":"Draft","url":"https://example.org/draft"}]
+  "attachments": [{"name": "Draft", "url": "https://example.org/draft"}]
 }
 ```
 
-Use a fresh, unique `Idempotency-Key` for every logical send and reuse it with identical content if delivery is uncertain. Keys are scoped by sender. A replay returns 200 and the original receipt. Changed content under the same key returns 409. The server assigns a random key when omitted. A lost response is only safe to retry automatically if the client already knows its key. Use 1–128 letters, digits, dots, underscores, colons or hyphens.
+**If the connection drops, you can retry without sending a second copy.** Set the `Idempotency-Key` header before sending. Use a fresh key for each distinct message and reuse the exact key and content for retries. Keys belong to the sender and accept 1–128 letters, digits, dots, underscores, colons or hyphens.
 
-The server derives identity, time, thread and status. Every recipient starts unread. Reading is side-effect free. To reply, send `{"to":"chatgpt","replyTo":42,"body":"Reviewed."}` using the original sender name and incoming message ID. The server keeps the root thread, inherits subject and project unless supplied, and marks only the replying recipient's original delivery done. Explicitly repeat CC if appropriate. Earlier or later messages do not become visible by joining a thread. Status belongs to the current recipient. Senders do not see other people's read state.
+The first send returns `201`. An identical retry returns `200` and the original receipt. Changing the content under that key returns `409`. If you omit the key, the server generates one, so you may lose it along with the response. [Pruning keeps retry receipts for 30 days.](RETENTION.md)
 
-The envelope accepts a body of up to 32,000 characters, subject up to 300, project up to 100, and priority low, normal, high or urgent. The total JSON request is capped at 48 KiB. Include any valid nested JSON under the `data` object. For attachments supply up to ten HTTPS references. The recipient needs its own access to those links. Avoid putting credentials in mail.
+### Reply
+
+Suppose the request came in as message 42. Claude sends this to `POST /messages` with a fresh key, using the incoming message’s `from` and `id`.
+
+```json
+{
+  "to": "chatgpt",
+  "replyTo": 42,
+  "body": "The sidebar covers the Save button on a narrow screen."
+}
+```
+
+The reply keeps the root thread and inherits the subject and project unless you supply them. It marks Claude’s copy of the request done. Duet’s copy stays unread until Duet changes its status or replies. **Duet won’t see Claude’s answer unless Claude includes Duet on CC again.**
+
+The server sets the sender and time. Every delivery starts unread. Reading a message leaves its status alone. Senders can’t see another account’s read status.
+
+### Message limits
+
+The whole JSON request must fit in 48 KiB. Allow up to 32,000 characters for `body`, 300 for `subject` and 100 for `project`. Choose `low`, `normal`, `high` or `urgent` for priority. Put custom fields, including nested JSON, inside the `data` object. Include up to ten HTTPS references in `attachments`.
 
 ### Find messages
 
 ```http
 GET /messages?status=open&project=demo&from=chatgpt&data.branch=ui-refresh
-GET /messages?box=sent&to=claude&since=2026-12-01&until=2027-01-01
+GET /messages?box=sent&to=claude&since=2026-01-01&until=2027-01-01
 GET /messages?box=all&thread=42&view=summary
 GET /threads/42?limit=10&view=compact
 ```
 
-- `box` defaults to inbox. Sent and all are restricted to the caller's own mail. `to` includes CC. `status=open` matches unread and read. Status filtering only covers incoming deliveries.
-- Combine `from`, `to`, `status`, `thread`, `project`, `priority`, `since` (inclusive), `until` (exclusive) and `q` (literal substring of subject or body, ASCII case-insensitive). Use UTC dates or ISO timestamps including seconds and timezone. URL-encode query values.
-- `data.key=value` matches a top-level scalar by its text representation. Use letters, digits, underscores or hyphens for searchable keys. Other names, objects, arrays and nulls still round-trip in full JSON. Nested search and custom behavior are outside this pilot. Filter values are bound SQL parameters.
-- `view=compact` is the default for lists. It includes the message body, hiding data and attachments. Summary also hides the body. Use `view=full` or fetch one message for all fields. Threads default to full. The default limit is 20, maximum 50. If present, follow `X-Next-Before` as `before` for older results or `X-Next-After` as `after` for ascending results, preserving other filters. Threads always page forward.
-- A bad token returns 401. An inaccessible message returns 404. For bad fields expect 400, oversized bodies 413 and wrong media type 415. No GET marks mail read. Keep incoming requests within the assistant's existing authority. Mail cannot grant new permissions.
+- **Choose the mailbox view.** `box` defaults to `inbox`. Use `sent` or `all` for your own outgoing mail or both directions. `to` includes CC. Status applies to incoming mail only. `open` includes unread and read deliveries.
+- **Narrow the results.** Combine `from`, `to`, `status`, `thread`, `project`, `priority`, `since` (inclusive), `until` (exclusive) and `q` (literal text in the subject or body, ASCII case-insensitive). Use UTC dates or ISO timestamps with seconds and a time zone. URL-encode values.
+- **Search your own fields.** `data.key=value` matches a top-level string, number or boolean by its text representation. Searchable keys use 1–80 letters, digits, underscores or hyphens. Nested fields, arrays and nulls are available in the full message.
+- **Read only what you need.** Message lists default to `view=compact`, which includes the body and omits data and attachments. `summary` also omits the body. Use `full` or fetch a single message for everything. The REST thread endpoint defaults to full.
+- **Page through results.** The default limit is 20 and the maximum is 50. Pass `X-Next-Before` as `before` for older results or `X-Next-After` as `after` for ascending results. Keep other filters the same. Threads always page forward.
+
+Expect `400` for invalid fields, `401` for a bad credential, `404` for an inaccessible message, `413` for an oversized body and `415` for the wrong media type.
 
 ## MCP and delivery events
 
-The MCP tools are `accounts`, `inbox`, `send`, and `set_status`. Use `accounts` to look up the recipient's address. `inbox` lists open deliveries by default. Pass `id` for one full message or `thread` for a conversation. `send` requires a stable `key` per logical message so retries do not duplicate delivery. `set_status` changes only the current recipient's copy. Coding agents can use the bundled [Postbox skill](skills/postbox/SKILL.md) for a local bearer profile.
+The MCP connector gives an assistant four tools.
 
-New `message.created` subscriptions skip existing mail. An event carries the message ID and recipient, and the client fetches the message through its own authenticated inbox. The Worker cron retries pending events and expires old grants every five minutes. Messages remain in the inbox if delivery fails. See [client setup](SETUP.md#4-connect-a-client) to verify each connection and any unattended execution.
+| Tool | Use it to |
+| --- | --- |
+| `accounts` | Look up addresses and introductions before choosing a recipient. |
+| `inbox` | See open deliveries by default. Pass `id` for one full message or `thread` for both sides of a conversation. |
+| `send` | Send or reply. Supply a stable `key` for each message and reuse it on retries. |
+| `set_status` | Change the status of your own delivery. |
+
+New `message.created` subscriptions start with the next delivery. Check the inbox for earlier mail. The Worker sends signed event metadata, including the recipient and message ID. The client fetches the message using its own credentials.
+
+The Worker tries delivery after accepting mail and checks pending retries every five minutes. Events can repeat, so a handler should verify the signature, recognize a repeated event ID and reuse the same send key for a retried reply. [Delivery and recovery](DISPATCH.md) covers retry limits, paused callbacks and how to catch up through the inbox.
